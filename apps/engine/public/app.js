@@ -1,405 +1,492 @@
-/* STASH library UI — no framework, no build. */
+/* STASH, on phones and computers. No framework, no build. */
+
+import { KINDS, inkOn, labelSvg } from './labels.js';
 
 const $ = (id) => document.getElementById(id);
-const CAT_LABEL = {
-  RECIPE: 'Recipes', WORKOUT: 'Workouts', BOOK: 'Books', MOVIE: 'Films', SHOW: 'Shows',
-  LIFE_ADVICE: 'Life advice', PRODUCT: 'Products', TRAVEL: 'Travel',
-  HOOK: 'Hooks & ideas', TOOL: 'Tools & how-tos', REPO: 'GitHub repos', JOB: 'Jobs',
-  AESTHETIC: 'Aesthetic', UNCATEGORIZED: 'Unsorted', PENDING: 'Classifying',
-};
-
-let view = { category: 'ALL', q: '', status: 'ALL', offset: 0, limit: 60 };
+const PAGE = 40;
+const view = { kind: 'ALL', q: '', status: 'ACTIVE', offset: 0 };
+let session = { phone: false, connected: true };
 let stats = null;
+let plan = null;
+let offline = false;
+let request = 0;
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
 function el(tag, props = {}, ...children) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
     if (v === null || v === undefined || v === false) continue;
     if (k === 'class') n.className = v;
-    else if (k === 'text') n.textContent = String(v);
-    else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v);
-    else n.setAttribute(k, v);
+    else if (k === 'kind') n.innerHTML = labelSvg(v, props.used); // static drawings only, see labels.js
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of children.flat()) {
-    if (c === null || c === undefined || c === false) continue;
-    n.append(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
-  }
+  n.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
   return n;
 }
+const label = (kind, used) => el('i', { kind, used }).firstChild;
+const kindOf = (p) => KINDS[p.category] || KINDS.PENDING;
+const webLink = (url) => (/^https?:\/\//i.test(url || '') ? url : null);
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const clear = (node) => { while (node.firstChild) node.removeChild(node.firstChild); };
+class Unreachable extends Error {}
 
-async function api(path, opts) {
-  const res = await fetch(path, { cache: 'no-store', ...opts });
+async function api(path, body) {
+  let res;
+  try {
+    res = await fetch(path, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
+      ...(body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+  } catch {
+    setOffline(true);
+    throw new Unreachable(session.phone ? 'Your computer is not answering. Check that it is awake and on the same Wi-Fi.' : 'STASH is not running on this computer.');
+  }
+  setOffline(res.headers.get('x-stash-copy') === '1');
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
+  if (res.status === 401 && session.phone) { showPair(); throw new Error('This phone is not connected.'); }
+  if (!res.ok || data.ok === false) throw new Error(data.error || `STASH answered ${res.status}.`);
   return data;
 }
 
-// ---------------------------------------------------------------------------
-// Stats / most-saved
-// ---------------------------------------------------------------------------
-
-function renderStats(s) {
-  stats = s;
-  $('m-total').textContent = s.total ?? 0;
-  $('m-week').textContent = s.last7 ?? 0;
-  $('m-done').textContent = s.done ?? 0;
-  $('m-queue').textContent = s.pending ?? 0;
-
-  const top = s.topCategory;
-  $('most-top').textContent = top ? (CAT_LABEL[top.category] || top.category) : 'Nothing classified yet';
-  $('most-share').textContent = top
-    ? `${top.count} ${top.count === 1 ? 'save' : 'saves'} · ${top.share}% of your library`
-    : '—';
-  $('most-meta').textContent = s.total ? `${s.total} total` : 'empty';
-
-  clear($('most-bars'));
-  for (const c of (s.categories || []).slice(0, 5)) {
-    $('most-bars').append(el('div', { class: 'bar-row' },
-      el('span', { text: (CAT_LABEL[c.category] || c.category).toLowerCase() }),
-      el('i', { style: `width:${Math.max(4, c.share)}%` }),
-      el('b', { text: c.count })));
-  }
-
-  $('most-account').textContent = s.topAccount ? `@${s.topAccount.name}` : '—';
-  $('most-collection').textContent = s.topCollection ? s.topCollection.name : '—';
-
-  clear($('most-tags'));
-  for (const t of (s.topTags || []).slice(0, 6)) {
-    $('most-tags').append(el('span', { class: 'tag', text: `${t.name} · ${t.count}` }));
-  }
-
-  renderEngine(s);
-  renderChips(s);
-  $('setup').hidden = (s.total || 0) > 0;
+function setOffline(on) {
+  offline = on;
+  renderNotice();
 }
 
-function renderEngine(s) {
-  const q = s.queue || {};
-  const pill = $('engine-pill');
-  const text = $('engine-text');
-
-  if (q.running) {
-    text.textContent = `classifying · ${q.processed || 0} this pass`;
-    pill.className = 'pill on';
-  } else if ((s.pending || 0) > 0) {
-    text.textContent = `${s.pending} waiting`;
-    pill.className = 'pill bad';
-  } else {
-    text.textContent = 'ready';
-    pill.className = 'pill on';
-  }
-
-  $('engine-model').textContent = s.model || '—';
-
-  clear($('engine-kv'));
-  const rows = [
-    ['model', s.model || '—'],
-    ['pending', String(s.pending ?? 0)],
-    ['unsorted', String(s.unclassified ?? 0)],
-    ['last run', s.lastRun ? `${s.lastRun.kind} · ${s.lastRun.ok ? 'ok' : 'failed'}` : 'never'],
-    ['database', 'sqlite · local'],
-  ];
-  for (const [k, v] of rows) {
-    $('engine-kv').append(el('div', { class: 'kv-row' }, el('span', { text: k }), el('b', { text: v })));
-  }
-
-  $('engine-hint').textContent = (s.pending || 0) > 0 && !q.running && q.lastError
-    ? `Classification stopped: ${q.lastError}. Your saves are safe; press Run once it is fixed.`
-    : (s.pending || 0) > 0
-    ? `${s.pending} saves are in the queue. Expect about 3 seconds per save on an M-series Mac.`
-    : 'Local model. No API key, no upload, no per-post cost.';
+function renderNotice() {
+  const waiting = outbox().length;
+  const parts = [];
+  if (offline) parts.push(session.phone ? 'Your computer is not answering, so this may be out of date.' : 'STASH is not running on this computer.');
+  if (waiting) parts.push(`${plural(waiting, 'save')} waiting on this phone.`);
+  $('notice').textContent = parts.join(' ');
+  $('notice').hidden = !parts.length;
 }
 
-function renderChips(s) {
-  const wrap = $('chips');
-  clear(wrap);
-
-  const all = el('button', { class: `chip${view.category === 'ALL' ? ' on' : ''}`, type: 'button' },
-    'All', el('b', { text: String(s.total || 0) }));
-  all.addEventListener('click', () => setCategory('ALL'));
-  wrap.append(all);
-
-  for (const c of s.categories || []) {
-    const b = el('button', { class: `chip${view.category === c.category ? ' on' : ''}`, type: 'button' },
-      CAT_LABEL[c.category] || c.category, el('b', { text: String(c.count) }));
-    b.addEventListener('click', () => setCategory(c.category));
-    wrap.append(b);
-  }
-
-  if (s.pending) {
-    const b = el('button', { class: `chip${view.category === 'PENDING' ? ' on' : ''}`, type: 'button' },
-      'Classifying', el('b', { text: String(s.pending) }));
-    b.addEventListener('click', () => setCategory('PENDING'));
-    wrap.append(b);
-  }
+function keepFocus(draw) {
+  const key = document.activeElement?.dataset?.key;
+  draw();
+  if (key) document.querySelector(`[data-key="${key}"]`)?.focus({ preventScroll: true });
 }
 
+let toastTimer;
+function toast(text, action, run) {
+  clearTimeout(toastTimer);
+  $('toast').replaceChildren(el('span', {}, text), action ? el('button', { type: 'button', onclick: () => { $('toast').hidden = true; run(); } }, action) : '');
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+}
+
+const attempt = (fn) => async (...args) => { try { return await fn(...args); } catch (err) { toast(err.message); return null; } };
+
 // ---------------------------------------------------------------------------
-// Plan
+// This week
 // ---------------------------------------------------------------------------
 
-function renderPlan(plan) {
-  const box = $('plan');
-  clear(box);
+function match(used) {
+  const n = el('i');
+  n.innerHTML = `<svg viewBox="0 0 18 52" aria-hidden="true">${used
+    ? '<path fill="#8c7364" d="M7 24h4v28H7z"/><path fill="#1d1614" d="M6 11c0-6 6-6 6 0l-1 14H7z"/><path class="flame" fill="#ffc31f" stroke="#c91f2c" stroke-width="2" d="M9 -5c7 7 7 15 0 15S2 2 9 -5z"/>'
+    : '<path fill="#e0b27a" d="M7 14h4v38H7z"/><ellipse fill="#c91f2c" cx="9" cy="9" rx="5" ry="8"/>'}</svg>`;
+  return n.firstChild;
+}
 
-  if (!plan?.actions?.length) {
-    box.append(el('div', { class: 'empty', text: 'No plan yet — regenerate once you have classified saves.' }));
+function renderWeek(struckId) {
+  const actions = plan?.actions || [];
+  $('matches').replaceChildren(...actions.map((a, i) => el('button', {
+    type: 'button', 'data-key': `m${i}`, 'aria-label': `Save ${i + 1} of ${actions.length}${a.done ? ', used' : ''}`, onclick: () => showBox(i),
+  }, match(a.done))));
+
+  if (!actions.length) {
+    const sorting = stats?.pending > 0;
+    $('deck').replaceChildren(el('div', { class: 'empty' },
+      el('h3', {}, sorting ? 'Sorting your saves' : stats?.total ? 'Nothing to bring back yet' : 'Nothing saved yet'),
+      el('p', {}, sorting ? 'Your first three will be here once they are sorted. Allow about four seconds for each save.'
+        : stats?.total ? 'None of your saves has a clear next step yet. Save a recipe, a job or a tool you want to try.'
+          : 'Save one thing you want to use this week. A recipe is a good start.'),
+      el('button', { class: 'primary', type: 'button', onclick: () => openSave() }, 'Save something')));
     return;
   }
 
-  for (const a of plan.actions) {
-    const btn = el('button', { class: `plan-item${a.done ? ' done' : ''}`, type: 'button' },
-      el('span', { class: 'plan-box', text: a.done ? '✓' : '' }),
-      el('div', { class: 'plan-text' },
-        el('b', { text: a.text }),
-        el('span', { text: a.why || '' })));
-    btn.addEventListener('click', () => toggleAction(a.id));
-    box.append(btn);
-  }
+  const at = Math.round($('deck').scrollLeft / Math.max(1, $('deck').clientWidth));
+  $('deck').replaceChildren(...actions.map((a) => box(a, a.id === struckId)));
+  $('deck').scrollLeft = at * ($('deck').clientWidth);
+  markBox();
 }
 
-async function toggleAction(id) {
-  try {
-    await api(`/api/actions/${id}/toggle`, { method: 'POST' });
-    await loadAll();
-  } catch (err) {
-    alert(`Could not update the plan: ${err.message}`);
-  }
+function box(a, now) {
+  const post = a.post || {};
+  const kind = KINDS[post.category] ? post.category : 'UNCATEGORIZED';
+  const step = post.data?.next_step;
+  const why = step ? (a.why || '').replace(/^Start here: .*?\.\s(?=(Saved|You saved|One of) )/s, '') : a.why;
+  return el('article', { class: `box${a.done ? ' struck' : ''}${now ? ' now' : ''}` },
+    el('div', { class: 'sleeve', style: `background:${KINDS[kind].ground};color:${inkOn(kind)}` },
+      label(kind, a.done), el('div', {}, el('h2', {}, post.title || a.text), el('p', {}, KINDS[kind].one))),
+    el('div', { class: 'tray' },
+      step ? el('h3', {}, 'Start here') : null,
+      step ? el('p', { class: 'step' }, step) : null,
+      why ? el('p', { class: 'why' }, why) : null,
+      webLink(post.url) ? el('a', { class: 'open', 'data-key': `o${a.id}`, href: post.url, target: '_blank', rel: 'noopener noreferrer' }, `Open on ${post.site || 'the web'}`) : null),
+    el('button', { class: 'striker', type: 'button', 'data-key': `s${a.id}`, 'aria-pressed': String(Boolean(a.done)), onclick: () => strike(a) },
+      match(a.done), el('span', {}, a.done ? 'Used' : 'I used this')));
+}
+
+const strike = attempt(async (a) => {
+  await api(`/api/actions/${a.id}/toggle`, {});
+  plan = await api('/api/plan');
+  renderWeek(a.done ? null : a.id);
+  const again = plan.actions.findIndex((x) => x.id === a.id);
+  $('deck').querySelectorAll('.striker')[again]?.focus({ preventScroll: true });
+  $('said').textContent = a.done ? 'Not used yet.' : 'Marked as used.'; // the match shows it; this says it
+  await loadLibrary();
+});
+
+function showBox(i) {
+  $('deck').children[i]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
+}
+function markBox() {
+  const i = Math.round($('deck').scrollLeft / Math.max(1, $('deck').clientWidth));
+  [...$('matches').children].forEach((b, n) => b.setAttribute('aria-current', String(n === i)));
 }
 
 // ---------------------------------------------------------------------------
 // Library
 // ---------------------------------------------------------------------------
 
-function postCard(p) {
-  const cat = p.category || 'PENDING';
-  const conf = p.confidence ? `${Math.round(p.confidence * 100)}%` : '';
-
-  const done = el('button', {
-    class: `icon-btn${p.status === 'done' ? ' on' : ''}`,
-    type: 'button',
-    title: p.status === 'done' ? 'Mark as not done' : 'Mark as done',
-  }, p.status === 'done' ? '✓ done' : 'done');
-  done.addEventListener('click', () => setStatus(p, p.status === 'done' ? 'new' : 'done'));
-
-  const open = el('a', { class: 'icon-btn', href: p.url, target: '_blank', rel: 'noopener', text: 'open ↗' });
-
-  return el('article', { class: 'post' },
-    el('div', { class: 'post-top' },
-      el('span', { class: `cat ${cat}`, text: CAT_LABEL[cat] || cat }),
-      el('span', { class: 'conf', text: conf })),
-    el('h3', { text: p.title || 'Untitled save' }),
-    p.summary ? el('p', { text: p.summary }) : null,
-    p.data?.next_step ? el('p', { class: 'next', text: `Next: ${p.data.next_step}` }) : null,
-    p.tags?.length ? el('div', { class: 'tags' }, ...p.tags.slice(0, 3).map((t) => el('span', { class: 'tag', text: t }))) : null,
-    el('div', { class: 'post-foot' },
-      el('span', { class: 'post-src', text: [p.account && `@${p.account}`, p.site].filter(Boolean).join(' · ') }),
-      el('div', { class: 'post-actions' }, done, open)));
+function renderKinds() {
+  const pick = (kind, text, count) => el('button', { type: 'button', 'data-key': `k${kind}`, 'aria-pressed': String(view.kind === kind), onclick: () => { view.kind = kind; renderKinds(); attempt(loadLibrary)(); } },
+    kind === 'ALL' ? null : label(kind), text, el('b', {}, String(count)));
+  const left = $('kinds').scrollLeft;
+  $('kinds').replaceChildren(pick('ALL', 'All', stats?.total || 0),
+    ...(stats?.categories || []).filter((c) => KINDS[c.category]).map((c) => pick(c.category, KINDS[c.category].name, c.count)),
+    ...(stats?.pending ? [pick('PENDING', KINDS.PENDING.name, stats.pending)] : []));
+  $('kinds').scrollLeft = left;
 }
 
-async function setStatus(post, status) {
+function row(p) {
+  const waiting = p.category === 'PENDING';
+  const title = (waiting ? p.caption?.split('\n')[0]?.slice(0, 90) : p.title) || p.site || 'Untitled save';
+  return el('li', {},
+    el('button', { type: 'button', 'data-key': `p${p.id}`, onclick: () => openDetail(p) }, label(waiting ? 'PENDING' : p.category, p.status === 'done'),
+      el('div', {}, el('strong', {}, title),
+        waiting ? el('span', {}, 'Being sorted') : (p.data?.next_step || p.summary) ? el('span', {}, p.data?.next_step || p.summary) : null,
+        el('small', {}, [p.site, p.status === 'done' && 'used', p.status === 'archived' && 'put away'].filter(Boolean).join(', ')))));
+}
+
+async function loadLibrary(add = false) {
+  const mine = ++request;
+  view.offset = add ? view.offset + PAGE : 0;
+  if (!add && !$('list').children.length) $('list').replaceChildren(...[1, 2, 3, 4].map(() => el('li', { class: 'wait', 'aria-hidden': 'true' })));
+  let data;
   try {
-    await api(`/api/posts/${post.id}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    await loadAll();
+    data = await api(`/api/posts?${new URLSearchParams({ category: view.kind, q: view.q, status: view.status, limit: PAGE, offset: view.offset })}`);
   } catch (err) {
-    alert(`Could not update that save: ${err.message}`);
+    if (mine === request && $('list').querySelector('.wait')) $('list').replaceChildren(el('li', { class: 'empty' }, el('h3', {}, 'Your library did not load'), el('p', {}, err.message), el('button', { class: 'quiet', type: 'button', onclick: () => attempt(refresh)() }, 'Try again')));
+    throw err;
   }
+  if (mine !== request) return;
+  const rows = data.items.map(row);
+  if (add) $('list').append(...rows);
+  else keepFocus(() => $('list').replaceChildren(...(rows.length ? rows : [el('li', { class: 'empty' },
+    el('h3', {}, view.q ? `Nothing matches “${view.q}”` : 'Nothing here yet'),
+    el('p', {}, view.q ? 'Try one word, such as an ingredient, a company or a tool.' : 'Saves of this kind will show up here.'))])));
+  $('more').hidden = view.offset + data.items.length >= data.total;
 }
 
-async function loadPosts({ append = false } = {}) {
-  const params = new URLSearchParams({
-    category: view.category,
-    q: view.q,
-    status: view.status,
-    limit: String(view.limit),
-    offset: String(view.offset),
+function openDetail(p) {
+  const kind = KINDS[p.category] ? p.category : 'UNCATEGORIZED';
+  const set = (body, text, undo) => attempt(async () => {
+    await api(`/api/posts/${p.id}`, body);
+    $('detail').close();
+    await refresh();
+    toast(text, undo && 'Undo', undo && attempt(async () => { await api(`/api/posts/${p.id}`, undo); await refresh(); }));
   });
+  const move = el('select', { id: 'move' }, ...Object.entries(KINDS).filter(([k]) => k !== 'PENDING').map(([k, v]) => el('option', { value: k, selected: k === p.category }, v.name)));
+  move.addEventListener('change', () => set({ category: move.value }, `Moved to ${KINDS[move.value].name}.`, KINDS[p.category] && p.category !== 'PENDING' ? { category: p.category } : null)());
 
-  const data = await api(`/api/posts?${params}`);
-  const grid = $('grid');
-
-  if (!append) clear(grid);
-
-  if (!data.items.length && !append) {
-    grid.append(el('div', { class: 'empty', text: view.q ? 'Nothing matches that search.' : 'No saves in this view yet.' }));
-  } else {
-    grid.append(...data.items.map(postCard));
-  }
-
-  $('btn-more').hidden = view.offset + data.items.length >= data.total;
+  $('detail-body').replaceChildren(
+    el('div', { class: 'd-label', style: `background:${kindOf(p).ground};color:${inkOn(kind)}` }, label(kind, p.status === 'done'),
+      el('div', {}, el('h2', { id: 'detail-h' }, p.title || p.site || 'Untitled save'), el('p', {}, kindOf(p).one)),
+      closeButton()),
+    el('div', { class: 'd-body' },
+      p.data?.next_step ? el('div', {}, el('h3', {}, 'Start here'), el('p', { class: 'step' }, p.data.next_step)) : null,
+      p.summary ? el('p', {}, p.summary) : null,
+      p.caption ? el('div', {}, el('h3', {}, 'What you saved'), el('p', { class: 'd-text', tabindex: '0' }, p.caption)) : null,
+      el('div', { class: 'd-acts' },
+        webLink(p.url) ? el('a', { class: 'primary', href: p.url, target: '_blank', rel: 'noopener noreferrer' }, `Open on ${p.site || 'the web'}`) : null,
+        el('button', { class: 'quiet', type: 'button', onclick: p.status === 'done' ? set({ status: 'new' }, 'Back in your library.') : set({ status: 'done' }, 'Marked as used.', { status: 'new' }) }, p.status === 'done' ? 'Not used yet' : 'I used this'),
+        el('button', { class: 'quiet', type: 'button', onclick: p.status === 'archived' ? set({ status: 'new' }, 'Back in your library.') : set({ status: 'archived' }, 'Put away.', { status: p.status }) }, p.status === 'archived' ? 'Bring back' : 'Put away')),
+      p.category === 'PENDING' ? null : el('label', { for: 'move' }, 'In the wrong place? Move it to'), p.category === 'PENDING' ? null : move));
+  $('detail').showModal();
 }
 
-function setCategory(category) {
-  view.category = category;
-  view.offset = 0;
-  renderChips(stats || { categories: [] });
-  loadPosts().catch((err) => console.error(err));
+function closeButton() {
+  const b = el('button', { class: 'icon', type: 'button', 'aria-label': 'Close', onclick: (e) => e.target.closest('dialog').close() });
+  b.innerHTML = '<svg><use href="#i-close"/></svg>';
+  return b;
 }
 
 // ---------------------------------------------------------------------------
-// Boot
+// Saving. If the computer is asleep, the save waits here and is sent later.
 // ---------------------------------------------------------------------------
 
-async function loadAll() {
-  const [s, plan] = await Promise.all([api('/api/stats'), api('/api/plan')]);
-  renderStats(s);
-  renderPlan(plan);
-
-  // A fresh library has no plan until classification has produced categories.
-  if (!plan.actions.length && (s.categories || []).length) {
-    try {
-      const made = await api('/api/plan', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ force: false }),
-      });
-      renderPlan(made);
-    } catch { /* plan is a nicety; stats still render */ }
-  }
-
-  await loadPosts();
+function outbox(next) {
+  if (next) localStorage.setItem('stash-outbox', JSON.stringify(next));
+  try { return JSON.parse(localStorage.getItem('stash-outbox')) || []; } catch { return []; }
 }
 
-function bind() {
-  let timer = null;
-  $('search').addEventListener('input', (e) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      view.q = e.target.value.trim();
-      view.offset = 0;
-      loadPosts().catch((err) => console.error(err));
-    }, 250);
-  });
+async function save(item) {
+  try {
+    const out = await api('/api/save', item);
+    toast(out.inserted ? 'Saved. It will be sorted in a few seconds.' : 'You already have this one.');
+    await refresh();
+    return true;
+  } catch (err) {
+    if (!(err instanceof Unreachable)) throw err;
+    outbox([...outbox(), item]);
+    renderNotice();
+    toast('Saved on this phone. It will move to your computer when it answers.');
+    return true;
+  }
+}
 
-  $('status').addEventListener('change', (e) => {
-    view.status = e.target.value;
-    view.offset = 0;
-    loadPosts().catch((err) => console.error(err));
-  });
-
-  $('btn-more').addEventListener('click', () => {
-    view.offset += view.limit;
-    loadPosts({ append: true }).catch((err) => console.error(err));
-  });
-
-  $('btn-plan').addEventListener('click', async () => {
-    const btn = $('btn-plan');
-    btn.disabled = true;
-    btn.textContent = 'Building…';
-    try {
-      const plan = await api('/api/plan', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ force: true }),
-      });
-      renderPlan(plan);
-    } catch (err) {
-      alert(`Could not build the plan: ${err.message}`);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Regenerate';
-    }
-  });
-
-  $('btn-reclassify').addEventListener('click', async () => {
-    try {
-      const out = await api('/api/reclassify', { method: 'POST' });
-      $('engine-text').textContent = `${out.requeued || 0} requeued`;
-      setTimeout(() => loadAll().catch(() => {}), 1500);
-    } catch (err) {
-      alert(`Reclassify failed: ${err.message}`);
-    }
-  });
-
-  $('btn-import').addEventListener('click', async () => {
-    const btn = $('btn-import');
-    const note = $('import-note');
-    const file = $('import-file').files?.[0];
-    const text = $('import-text').value.trim();
-
-    note.className = 'hint';
-    if (!file && !text) {
-      note.textContent = 'Choose a file or paste at least one link.';
-      note.classList.add('bad');
-      return;
-    }
-
-    btn.disabled = true;
-    btn.textContent = 'Importing…';
-    try {
-      let payload;
-      if (file) {
-        if (file.size > 20 * 1024 * 1024) throw new Error('file is larger than 20 MB');
-        let parsed;
-        try {
-          parsed = JSON.parse(await file.text());
-        } catch {
-          throw new Error(`${file.name} is not a JSON export`);
-        }
-        payload = { export: parsed };
-      } else {
-        payload = { urls: text.split(/\s+/).filter(Boolean) };
+let sending = false;
+async function sendOutbox() {
+  if (sending || !outbox().length) return;
+  sending = true;
+  try {
+    while (outbox().length) {
+      const [first] = outbox();
+      try { await api('/api/save', first); } catch (err) {
+        if (err instanceof Unreachable || !session.connected) break;
+        toast(`One save could not be kept: ${err.message}`);
       }
-
-      const out = await api('/api/import', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      note.textContent = `${out.inserted} new, ${out.deduped} already here — classifying now.`;
-      note.classList.add('good');
-      $('import-file').value = '';
-      $('import-text').value = '';
-      await loadAll();
-      setTimeout(() => loadAll().catch(() => {}), 4000);
-    } catch (err) {
-      note.textContent = `Import failed: ${err.message}`;
-      note.classList.add('bad');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Import';
+      outbox(outbox().slice(1));
     }
-  });
-
-  $('btn-run-queue').addEventListener('click', async () => {
-    const btn = $('btn-run-queue');
-    btn.disabled = true;
-    btn.textContent = 'Classifying…';
-    try {
-      await api('/api/queue/run', { method: 'POST' });
-      await loadAll();
-    } catch (err) {
-      alert(`Classification failed: ${err.message}`);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Run classification now';
-    }
-  });
+  } finally { sending = false; renderNotice(); }
 }
+
+function openSave(text = '') {
+  $('save-text').value = text;
+  $('save-note').value = '';
+  $('save-error').textContent = '';
+  $('save-dialog').showModal();
+  $('save-text').focus();
+}
+
+$('save-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('save-text').value.trim();
+  if (!/https?:\/\/\S/i.test(text)) {
+    $('save-error').textContent = 'Paste a full link, starting with https://';
+    $('save-text').focus();
+    return;
+  }
+  $('save-go').disabled = true;
+  try {
+    await save({ text, note: $('save-note').value.trim() });
+    $('save-dialog').close();
+  } catch (err) { $('save-error').textContent = err.message; } finally { $('save-go').disabled = false; }
+});
+
+/** A share from Android arrives as a page address, put there by sw.js. */
+async function takeShared() {
+  if (!location.hash.startsWith('#share=')) return;
+  let item = {};
+  try { item = JSON.parse(decodeURIComponent(location.hash.slice(7))); } catch { /* damaged link */ }
+  history.replaceState(null, '', '#week');
+  const text = [item.url, item.text].filter(Boolean).join(' ');
+  if (/https?:\/\/\S/i.test(text)) await attempt(save)({ text, title: item.title || '' });
+  else openSave(text);
+}
+
+// ---------------------------------------------------------------------------
+// Connecting this phone
+// ---------------------------------------------------------------------------
+
+function showPair() {
+  session.connected = false;
+  $('app').hidden = true;
+  $('top').hidden = true;
+  $('view-pair').hidden = false;
+  if ('caches' in window) caches.delete('stash-copy').catch(() => {}); // a disconnected phone keeps nothing
+  $('pair-art').replaceChildren(...['RECIPE', 'HOOK', 'JOB', 'REPO'].map((k) => label(k)));
+}
+
+async function connect(code) {
+  const ua = navigator.userAgent;
+  $('pair-error').textContent = '';
+  try {
+    await api('/api/pair', { code, name: /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : 'Phone' });
+    session.connected = true;
+    $('view-pair').hidden = true;
+    await start();
+    if (!matchMedia('(display-mode: standalone)').matches) toast('Connected. Add this page to your home screen to keep it close.');
+  } catch (err) { $('pair-error').textContent = err.message; }
+}
+
+$('pair-form').addEventListener('submit', (e) => { e.preventDefault(); connect($('pair-code').value); });
+
+// ---------------------------------------------------------------------------
+// Phone and settings: only on the computer
+// ---------------------------------------------------------------------------
+
+let code = null;
+let phoneTimer;
+
+async function renderSetup() {
+  const [p, s] = await Promise.all([api('/api/phone'), api('/api/stats')]);
+  const change = (body) => attempt(async () => { code = null; await api('/api/phone', body); await renderSetup(); });
+  const button = (cls, text, run) => el('button', { class: cls, type: 'button', onclick: run }, text);
+  const inbox = {
+    off: '', waiting: 'Waiting for your first save from the iPhone.', ready: 'Your Mac is checking for new saves.',
+    blocked: 'Your Mac blocked STASH from reading iCloud Drive. Allow “node” in System Settings, Privacy & Security, Files & Folders.',
+    error: 'The iPhone saves file could not be read. STASH will keep trying.',
+  }[p.inbox.state];
+
+  const body = $('setup-body');
+  body.replaceChildren(
+    p.mac ? el('section', {}, el('h2', {}, 'Save from an iPhone, anywhere'),
+      el('p', {}, 'This adds STASH to the iPhone share menu. Your saves wait in your own iCloud Drive until this Mac picks them up, so it works away from home and while the Mac is asleep.'),
+      el('ol', {},
+        el('li', {}, 'Add the shortcut on this Mac. It appears on your iPhone when both use the same iCloud account and Shortcuts sync is on.'),
+        el('li', {}, 'Turn on iPhone saves here.'),
+        el('li', {}, 'On the iPhone, tap Share in any app, then Save to STASH. The first time, allow it to save the link.')),
+      el('div', { class: 'row' }, el('a', { class: p.inbox.on ? 'quiet' : 'primary', href: '/save-to-stash.shortcut', download: 'Save to STASH.shortcut' }, 'Get the shortcut'),
+        button('quiet', p.inbox.on ? 'Turn off iPhone saves' : 'Turn on iPhone saves', change({ inbox: !p.inbox.on }))),
+      inbox ? el('p', { role: 'status' }, inbox) : null) : '',
+
+    el('section', {}, el('h2', {}, 'See your library on a phone'),
+      el('p', {}, 'Works on iPhone and Android while the phone is on the same Wi-Fi as this computer. Each phone connects once with a code.'),
+      el('p', { class: 'muted' }, 'Turn it on only on Wi-Fi you trust. At home the connection is not encrypted, so someone on the same network with the right tools could read it.'),
+      p.door ? el('div', { class: 'row' }, button('primary', 'Connect a phone', attempt(async () => { code = await api('/api/phone/code', {}); await renderSetup(); })), button('quiet', 'Turn off phone access', change({ door: false })))
+        : button('primary', 'Turn on phone access', change({ door: true })),
+      code && p.door ? el('div', { class: 'qr' },
+        code.links[0] ? el('img', { src: code.links[0].qr, alt: 'QR code that opens STASH on your phone' }) : null,
+        el('div', {}, el('p', {}, code.links[0] ? 'Point your phone camera at this. If it asks for a code, type:' : 'This computer is not on a home network. Connect to Wi-Fi and try again.'), code.links[0] ? el('strong', {}, code.code) : null,
+          code.links[0] ? el('p', { class: 'muted' }, `Works once, until ${new Date(code.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`) : null,
+          code.links[1] ? el('p', { class: 'muted' }, 'Page not opening? Go to ', el('code', {}, code.links[1].base), ' and type the code.') : null)) : null,
+      p.devices.length ? el('ul', { class: 'phones' }, ...p.devices.map((d) => el('li', {}, el('span', {}, `${d.name}, last used ${new Date(d.last_seen).toLocaleDateString()}`),
+        button('quiet', 'Disconnect', attempt(async () => { await api(`/api/phone/devices/${d.id}/remove`, {}); await renderSetup(); }))))) : null),
+
+    el('section', {}, el('h2', {}, 'Use your library away from home'),
+      el('p', {}, 'With Tailscale, a free private network for your own devices, the phone page works from anywhere and the connection is encrypted. On Android it also adds STASH to the share menu.'),
+      el('ol', {}, el('li', {}, 'Install Tailscale on this computer and your phone, and sign in to both.'), el('li', {}, 'Turn on phone access above.'),
+        el('li', {}, 'Run ', el('code', {}, `tailscale serve --bg ${p.port}`), ' in Terminal, then open the address it prints on your phone.'),
+        el('li', {}, 'Choose Connect a phone and type the code.'))),
+
+    importSection(),
+
+    el('section', {}, el('h2', {}, 'Sorting'),
+      el('p', { role: 'status' }, s.queue.running ? `Sorting now. ${plural(s.pending, 'save')} left.` : s.pending ? `${plural(s.pending, 'save')} waiting.${s.queue.lastError ? ` It stopped: ${s.queue.lastError}.` : ''}` : 'Everything is sorted.'),
+      el('p', { class: 'muted' }, `Sorting runs on this computer with ${s.model}.`),
+      el('div', { class: 'row' },
+        s.pending && !s.queue.running ? button('quiet', 'Sort now', attempt(async (e) => { e.target.disabled = true; api('/api/queue/run', {}).catch(() => {}); await new Promise((r) => { setTimeout(r, 600); }); await renderSetup(); })) : null,
+        s.unclassified ? button('quiet', 'Try unsorted saves again', attempt(async () => { const out = await api('/api/reclassify', {}); toast(out.requeued ? `Trying ${plural(out.requeued, 'save')} again.` : 'There is nothing new to try.'); await renderSetup(); })) : null)));
+
+  clearTimeout(phoneTimer);
+  if (code || s.queue.running) phoneTimer = setTimeout(() => { if (location.hash === '#setup' && !body.contains(document.activeElement?.closest('textarea, input'))) checkSetup(p.devices.length); }, 3000);
+}
+
+/** While a code is on screen, notice when the phone has connected. */
+async function checkSetup(known) {
+  try {
+    const p = await api('/api/phone');
+    if (p.devices.length > known) { code = null; toast('Phone connected.'); }
+    if (code && Date.now() > new Date(code.expiresAt)) code = null;
+    await renderSetup();
+  } catch { /* the notice already says so */ }
+}
+
+function importSection() {
+  const file = el('input', { type: 'file', id: 'import-file', accept: '.json,application/json' });
+  const text = el('textarea', { id: 'import-text', rows: '3', placeholder: 'https://' });
+  const go = el('button', { class: 'quiet', type: 'button', onclick: attempt(async () => {
+    const chosen = file.files[0];
+    let payload = { urls: text.value.split(/\s+/).filter(Boolean) };
+    if (chosen) {
+      if (chosen.size > 20 * 1024 * 1024) throw new Error('That file is larger than 20 MB.');
+      try { payload = { export: JSON.parse(await chosen.text()) }; } catch { throw new Error(`${chosen.name} is not an Instagram export.`); }
+    } else if (!payload.urls.length) throw new Error('Choose a file or paste a link first.');
+    go.disabled = true;
+    try {
+      const out = await api('/api/import', payload);
+      toast(`${out.inserted} added, ${out.deduped} already here.`);
+      await renderSetup();
+      await refresh();
+    } finally { go.disabled = false; }
+  }) }, 'Bring them in');
+  return el('section', {}, el('h2', {}, 'Bring in old saves'),
+    el('p', {}, 'In Chrome, open your Instagram Saved page, click the STASH icon and press Sync Instagram saves. Or use one of these:'),
+    el('label', { for: 'import-file' }, 'Instagram export, saved_posts.json'), file,
+    el('label', { for: 'import-text' }, 'Links from any site, one on each line'), text, go);
+}
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+
+function route() {
+  if (!session.connected) return;
+  let name = location.hash.slice(1);
+  if (!['week', 'library', 'setup'].includes(name) || (name === 'setup' && session.phone)) name = 'week';
+  for (const v of ['week', 'library', 'setup']) $(`view-${v}`).hidden = v !== name;
+  $('app').className = name === 'setup' ? '' : name === 'library' ? 'split big-lib' : 'split';
+  for (const a of $('nav').querySelectorAll('a')) {
+    if (a.hash === `#${name}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  if (name === 'setup') attempt(renderSetup)(); else { code = null; markBox(); }
+  scrollTo(0, 0);
+}
+
+/** Redraws everything, and puts the keyboard back where it was. */
+async function refresh() {
+  [stats, plan] = await Promise.all([api('/api/stats'), api('/api/plan')]);
+  if (plan.actions.length < 3 && stats.categories.length) plan = await api('/api/plan', { force: false }).catch(() => plan);
+  keepFocus(() => { renderWeek(); renderKinds(); });
+  await loadLibrary();
+}
+
+async function start() {
+  $('app').hidden = false;
+  $('top').hidden = false;
+  $('nav-setup').hidden = session.phone;
+  route();
+  try { await refresh(); await sendOutbox(); } catch (err) {
+    if (session.connected && !plan) $('deck').replaceChildren(el('div', { class: 'empty' }, el('h3', {}, 'Your saves did not load'), el('p', {}, err.message), el('button', { class: 'quiet', type: 'button', onclick: () => attempt(refresh)() }, 'Try again')));
+  }
+  await takeShared();
+}
+
+let typing;
+$('search').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { view.q = $('search').value.trim(); attempt(loadLibrary)(); }, 220); });
+$('status').addEventListener('change', () => { view.status = $('status').value; attempt(loadLibrary)(); });
+$('more').addEventListener('click', () => attempt(loadLibrary)(true));
+$('deck').addEventListener('scroll', markBox, { passive: true });
+$('open-save').addEventListener('click', () => openSave());
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+addEventListener('hashchange', () => { if (location.hash.startsWith('#pair=')) boot(); else route(); });
+addEventListener('online', () => attempt(sendOutbox)());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && session.connected && !document.querySelector('dialog[open]') && location.hash !== '#setup') refresh().then(sendOutbox).catch(() => {});
+});
+// While saves are being sorted, keep the numbers and the list moving.
+setInterval(() => {
+  if (!stats?.pending || document.hidden || !session.connected || document.querySelector('dialog[open]') || location.hash === '#setup' || view.offset) return;
+  refresh().catch(() => {});
+}, 5000);
 
 async function boot() {
-  bind();
-  try {
-    await loadAll();
-  } catch (err) {
-    $('engine-text').textContent = 'engine offline';
-    $('engine-pill').className = 'pill bad';
-    $('grid').innerHTML = '';
-    $('grid').append(el('div', { class: 'empty', text: `Cannot reach the engine: ${err.message}` }));
-  }
-
-  // While a queue is draining, refresh the numbers without touching the scroll position.
-  setInterval(() => {
-    if (!stats?.queue?.running) return;
-    api('/api/stats').then(renderStats).catch(() => {});
-  }, 4000);
+  const shared = location.hash.match(/^#pair=([\w-]+)/)?.[1];
+  if (shared) history.replaceState(null, '', '#week');
+  try { session = await api('/api/session'); } catch { session.phone = !/^(localhost|127\.|\[::1\])/.test(location.hostname); }
+  if (session.phone && isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if (session.connected) return start();
+  showPair();
+  if (shared) await connect(shared);
 }
-
 boot();

@@ -25,6 +25,27 @@ install step. Then add the extension:
 4. For old Instagram saves, open `instagram.com/<you>/saved`, click STASH and press
    **Sync Instagram saves**. Keep the tab in front.
 
+## On your phone
+
+Everything is off until you turn it on in **Phone and settings** at <http://127.0.0.1:3031>.
+
+| You want to | Use | Works |
+|---|---|---|
+| Save from an iPhone's share menu | The *Save to STASH* shortcut | Anywhere, even while the Mac is asleep. Needs a Mac and iCloud Drive |
+| Browse, search and paste links on any phone | A one-time code or QR code | On the same Wi-Fi, while the computer is awake |
+| All of that away from home, encrypted, plus Android's share menu and an offline copy | [Tailscale](https://tailscale.com) | Anywhere, while the computer is awake |
+
+- **iPhone shortcut.** It adds each shared link to `stash-inbox.txt` in the Shortcuts folder of your
+  iCloud Drive. The engine reads that file every 15 seconds and never writes to it. The file may be
+  cleared at any time.
+- **Phone page.** It uses port 3032. Codes last ten minutes and connect one phone. A connected phone
+  can read, save, move and tick off saves; settings, imports and other phones stay on the computer.
+- **Tailscale.** Turn on HTTPS certificates in your tailnet, then run `tailscale serve --bg 3032`.
+  Tailscale's certificates are listed publicly, and that includes your computer's name on the network.
+- **Links with no text.** For a link from a phone, or up to 50 pasted links, the computer opens the
+  public page once for its title. Instagram usually shows nothing without a login, so those saves
+  stay unsorted unless you add a note, sync them from Chrome, or pick a kind yourself.
+
 ## Use it from Claude
 
 With the engine running:
@@ -44,7 +65,8 @@ part of your conversation; everything else stays on your computer.
 ```
 Any page, Instagram Saved ─► extension ───┐
                                           ├─► POST /api/ingest ─► SQLite (posts)
-Instagram data export ─► Import box ──────┘         │
+Instagram data export ─► Import box ──────┤         │
+Phone page, iPhone inbox file ────────────┘         │
                                                     ▼
                                       background queue, batch of 4
                                                     │
@@ -92,7 +114,7 @@ curl -s http://127.0.0.1:3031/api/health
 
 ### No Chrome: import
 
-The engine UI has an **Import saves** panel with two doors:
+**Phone and settings** has a **Bring in old saves** section with two ways in:
 
 1. **Instagram export.** Instagram → Settings → Your activity → *Download your information*,
    select **Saved**, download the JSON, and drop `saved_posts.json` into the file input. The
@@ -136,7 +158,7 @@ says so if it had to give up while loading.
 | `GET` | `/api/stats` | Totals, category shares, top account/collection/tags. |
 | `GET` | `/api/most-saved` | The same breakdown, focused. |
 | `GET` | `/api/posts?category=&q=&status=&limit=&offset=` | Library. |
-| `GET`/`POST` | `/api/posts/:id` | Read, or set `status` to `new|done|archived`. |
+| `GET`/`POST` | `/api/posts/:id` | Read, or set `status` (`new`, `done`, `archived`) or `category`. |
 | `GET`/`POST` | `/api/plan` | Read this week's plan, or build it (`{"force":true}` to rebuild). |
 | `GET` | `/api/actions` | Checklist for the current ISO week. |
 | `POST` | `/api/actions/:id/toggle` | Tick / untick. |
@@ -144,6 +166,10 @@ says so if it had to give up while loading.
 | `GET` | `/api/queue` | Queue state and pending count. |
 | `POST` | `/api/queue/run` | Drain the queue synchronously (debug / manual). |
 | `GET` | `/api/runs` | Last 30 ingest / import / plan runs. |
+| `POST` | `/api/save` | Save shared text: `{"text", "title", "note"}`. |
+| `GET`/`POST` | `/api/phone` | Phone settings: `{"door": bool, "inbox": bool}`. |
+| `POST` | `/api/phone/code` | Make a one-time code. |
+| `POST` | `/api/phone/devices/:id/remove` | Disconnect a phone. |
 
 ---
 
@@ -157,13 +183,21 @@ On an M4 Mac with 16 GB RAM, using made-up captions and a mock Saved page:
   a loader, on a page that unloads old posts, and when Saved is opened from inside Instagram.
 - **Import and links:** `npm test` covers Instagram exports, pasted links and duplicate handling.
 
-It has not yet been measured on a large real library.
+- **Phone:** `npm test` starts an engine and checks codes, what a phone may reach, saving, the inbox
+  file, malformed requests and the block on private addresses. Offline use and Android sharing were
+  checked in a simulated phone browser.
+
+Not yet tested: a real iPhone or Android phone, the Tailscale route, and a large real library.
 
 ---
 
 ## Security
 
-- The engine listens on loopback only and refuses API calls from other websites.
+- The library listens on loopback only and refuses API calls from other websites.
+- Phone access is a separate port, closed by default. On home Wi-Fi it is plain HTTP, so someone on
+  that network with the right tools could read the traffic. Use Wi-Fi you trust, or Tailscale.
+- Phone keys are stored as hashes. Disconnecting a phone takes effect at once.
+- When the engine opens a saved page it refuses private and local addresses, also after redirects.
 - The extension accepts no messages from web pages, and reads a page only when you press a button.
 - Saved text comes from strangers. A page written to trick the sorter can get itself a wrong title or
   category, so check the original before following a next step.
@@ -175,11 +209,13 @@ It has not yet been measured on a large real library.
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `3031` | HTTP port. |
-| `HOST` | `127.0.0.1` | Loopback only. Use `0.0.0.0` + `STASH_TOKEN` if a phone must post. |
+| `HOST` | `127.0.0.1` | Loopback only. For phones, use the settings page instead of changing this. |
 | `STASH_TOKEN` | empty | If set, every `/api/*` request needs `Authorization: Bearer <token>`. |
 | `STASH_MODEL` | `qwen3:4b` | Ollama model used for classification. |
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | Ollama endpoint. |
 | `STASH_BATCH` | `4` | Posts per model call. Higher is not faster and risks cut-off answers. |
+| `STASH_PHONE_PORT` | `3032` | Port for connected phones. |
+| `STASH_INBOX` | iCloud Drive, Shortcuts folder | File the iPhone shortcut adds links to. |
 | `STASH_DATA` | `apps/engine/data` | SQLite directory. |
 
 ---
@@ -189,14 +225,21 @@ It has not yet been measured on a large real library.
 **`engine offline` in the UI.** The engine is not running. Start it with `npm start`.
 
 **Rows stay `PENDING`.** `curl -s http://127.0.0.1:3031/api/queue`. If `lastError` mentions
-Ollama, check `ollama list`, then press **Run classification now**. Posts that failed on their own
-are marked `UNCATEGORIZED` with the error; **Reclassify** puts them back.
+Ollama, check `ollama list`, then press **Sort now** in Phone and settings. Posts that failed on their own
+are marked `UNCATEGORIZED` with the error; **Try unsorted saves again** puts them back.
 
 **Everything is `UNCATEGORIZED`.** The saves have no caption (common with imports) or the model
 returned confidence below **0.6**. The category is deliberately not guessed.
 
 **Duplicate rows.** Restart the engine; `dedupeByShortcode()` runs at startup and merges by
 shortcode, moving checklist references to the surviving row.
+
+**The phone page does not open.** Check that both are on the same Wi-Fi, not a guest network. If the
+`.local` address fails, use the numbered one shown under the code. If the Mac firewall is on, allow
+incoming connections for `node`.
+
+**iPhone saves do not arrive.** Look for `stash-inbox.txt` in iCloud Drive, Shortcuts. If settings
+says macOS blocked the file, allow `node` under Privacy & Security, Files & Folders.
 
 **Port already in use.** `lsof -nP -iTCP:3031 -sTCP:LISTEN`.
 
@@ -220,6 +263,9 @@ apps/engine/
   mcp.mjs             read-only search for Claude and other MCP clients
   lib/import.mjs      Instagram export and link reader
   lib/url.mjs         link clean-up, one save per page
+  lib/phone.mjs       codes, connected phones, iPhone inbox file
+  lib/fetchpage.mjs   page titles for bare links, public addresses only
+  lib/qr.mjs          QR codes, no dependency
   lib/insights.mjs    stats, most-saved, plan, actions
   public/             library UI (no framework, no build)
   data/stash.db       your library (WAL)

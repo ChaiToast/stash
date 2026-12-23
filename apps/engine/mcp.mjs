@@ -79,7 +79,7 @@ async function handle({ method, params = {} }) {
       return {
         protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'stash', version: '0.3.0' },
+        serverInfo: { name: 'stash', version: '0.4.0' },
       };
     case 'ping':
       return {};

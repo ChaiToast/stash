@@ -10,6 +10,9 @@
  *
  * No auth by default because it binds to loopback. If you set STASH_TOKEN, every
  * request needs `Authorization: Bearer <token>`.
+ *
+ * Phones use a second port (3032). It is closed until "Connect a phone" opens it, and it
+ * answers only paired phones, on a short list of routes. See lib/phone.mjs.
  */
 
 import http from 'node:http';
@@ -17,9 +20,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { db, insertPosts, logRun, dedupedAtStartup } from './lib/db.mjs';
+import { db, insertPosts, logRun, meta, dedupedAtStartup } from './lib/db.mjs';
 import { processQueue, queueState, CATEGORIES, MODEL } from './lib/classify.mjs';
 import { extractPosts } from './lib/import.mjs';
+import {
+  PHONE_PORT, addresses, cancelCode, cookieFor, deviceFrom, devices, inboxState, newCode, pair, readInbox, removeDevice, saveShared,
+} from './lib/phone.mjs';
 import {
   actions, buildPlan, hydrate, isoWeek, listPosts, mostSaved, stats, toggleAction,
 } from './lib/insights.mjs';
@@ -39,6 +45,9 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json',
+  '.shortcut': 'application/x-apple-shortcut',
 };
 
 function log(msg) {
@@ -52,7 +61,24 @@ function log(msg) {
 function originAllowed(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
-  return origin === `http://${req.headers.host}` || origin.startsWith('chrome-extension://');
+  if (origin === `http://${req.headers.host}`) return true;
+  return req.door ? origin === `https://${req.headers.host}` : origin.startsWith('chrome-extension://');
+}
+
+/** A web page can point its own domain at 127.0.0.1. It cannot fake the Host header. */
+function hostAllowed(req) {
+  const host = (req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
+  return ['127.0.0.1', 'localhost', '[::1]', HOST.toLowerCase()].includes(host);
+}
+
+/** All a paired phone may do. Settings, imports and other phones stay on the computer. */
+const PHONE_ROUTES = [
+  /^GET \/api\/(stats|plan|posts|queue)$/, /^GET \/api\/posts\/\d+$/, /^POST \/api\/posts\/\d+$/,
+  /^POST \/api\/(plan|save)$/, /^POST \/api\/actions\/\d+\/toggle$/,
+];
+
+function startQueue() {
+  setImmediate(() => processQueue().catch((err) => log(`queue: ${err.message}`)));
 }
 
 function cors(req, res) {
@@ -103,24 +129,83 @@ function serveStatic(res, urlPath) {
     return send(res, 404, 'not found', 'text/plain');
   }
   res.writeHead(200, {
+    'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
     'content-type': MIME[path.extname(target).toLowerCase()] || 'application/octet-stream',
     'cache-control': 'no-store',
   });
   fs.createReadStream(target).pipe(res);
 }
 
-const server = http.createServer(async (req, res) => {
+async function handle(req, res) {
+  if (!req.door && !hostAllowed(req)) return send(res, 403, 'forbidden', 'text/plain');
   cors(req, res);
   if (req.method === 'OPTIONS') return send(res, 204, '');
 
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  // A malformed address must get an answer. Thrown here, it would stop the engine.
+  const url = URL.parse(`http://stash${req.url}`);
+  if (!url || !req.url.startsWith('/')) return send(res, 400, 'bad request', 'text/plain');
   const route = url.pathname;
 
   try {
     if (!route.startsWith('/api/')) return serveStatic(res, route);
 
     if (!originAllowed(req)) return sendJson(res, 403, { ok: false, error: 'origin not allowed' });
-    if (!authorised(req)) return sendJson(res, 401, { ok: false, error: 'unauthorised' });
+
+    if (route === '/api/session') return sendJson(res, 200, { ok: true, phone: Boolean(req.door), connected: !req.door || Boolean(deviceFrom(req)) });
+
+    if (req.door) {
+      if (route === '/api/pair' && req.method === 'POST') {
+        const body = parseBody(await readBody(req, 2000));
+        const out = pair(body.code, body.name);
+        if (!out.ok) return sendJson(res, 403, out);
+        const secure = req.headers['x-forwarded-proto'] === 'https';
+        res.setHeader('set-cookie', cookieFor(out.token, secure));
+        log('phone connected');
+        return sendJson(res, 200, { ok: true });
+      }
+      if (!deviceFrom(req)) return sendJson(res, 401, { ok: false, error: 'This phone is not connected.' });
+      if (!PHONE_ROUTES.some((r) => r.test(`${req.method} ${route}`))) return sendJson(res, 403, { ok: false, error: 'Only available on your computer.' });
+    } else if (!authorised(req)) {
+      return sendJson(res, 401, { ok: false, error: 'unauthorised' });
+    }
+
+    // -- phones ------------------------------------------------------------
+    if (route === '/api/phone' && req.method === 'GET') return sendJson(res, 200, phoneState());
+
+    if (route === '/api/phone' && req.method === 'POST') {
+      const body = parseBody(await readBody(req));
+      if (typeof body.door === 'boolean') {
+        if (body.door) await openDoor(); else closeDoor();
+        meta('door', body.door ? 'on' : 'off');
+      }
+      if (typeof body.inbox === 'boolean') {
+        meta('inbox', body.inbox ? 'on' : 'off');
+        await checkInbox();
+      }
+      return sendJson(res, 200, phoneState());
+    }
+
+    if (route === '/api/phone/code' && req.method === 'POST') {
+      if (!door) return sendJson(res, 409, { ok: false, error: 'Turn on phone access first.' });
+      return sendJson(res, 200, { ok: true, ...newCode() });
+    }
+
+    const deviceMatch = route.match(/^\/api\/phone\/devices\/(\d+)\/remove$/);
+    if (deviceMatch && req.method === 'POST') {
+      removeDevice(Number(deviceMatch[1]));
+      return sendJson(res, 200, phoneState());
+    }
+
+    // -- save (phones, and the Save box) -----------------------------------
+    if (route === '/api/save' && req.method === 'POST') {
+      const { inserted, seen } = saveShared(parseBody(await readBody(req, 64 * 1024)));
+      if (!seen) return sendJson(res, 400, { ok: false, error: 'There is no link in that.' });
+      logRun('save', `${seen} saved, ${inserted} new`, 1);
+      startQueue();
+      return sendJson(res, 202, { ok: true, inserted, deduped: seen - inserted });
+    }
 
     // -- health ------------------------------------------------------------
     if (route === '/api/health') {
@@ -182,6 +267,8 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      // A short pasted list is worth opening for titles. An export of hundreds is not.
+      if (Array.isArray(body.urls) && posts.length <= 50) for (const p of posts) p.describe = true;
       const { inserted, seen } = insertPosts(posts);
       logRun('import', `${seen} found, ${inserted} new`, 1);
       log(`import: ${seen} found, ${inserted} new`);
@@ -195,7 +282,7 @@ const server = http.createServer(async (req, res) => {
         received: seen,
         inserted,
         deduped: seen - inserted,
-        note: 'imported — exports have no captions, so many of these will stay unsorted',
+        note: 'imported; saves with no text will mostly stay unsorted',
       });
     }
 
@@ -228,8 +315,10 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST') {
         const body = parseBody(await readBody(req));
         const status = ['new', 'done', 'archived'].includes(body.status) ? body.status : null;
-        if (!status) return sendJson(res, 400, { ok: false, error: 'status must be new|done|archived' });
-        db.prepare('UPDATE posts SET status = ? WHERE id = ?').run(status, row.id);
+        const category = CATEGORIES.includes(body.category) ? body.category : null;
+        if (!status && !category) return sendJson(res, 400, { ok: false, error: 'status must be new|done|archived, or category a known one' });
+        if (status) db.prepare('UPDATE posts SET status = ? WHERE id = ?').run(status, row.id);
+        if (category) db.prepare('UPDATE posts SET category = ?, confidence = 1, error = NULL WHERE id = ?').run(category, row.id);
         return sendJson(res, 200, { ok: true, post: hydrate(db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id)) });
       }
     }
@@ -297,7 +386,49 @@ const server = http.createServer(async (req, res) => {
     log(`error ${req.method} ${route} — ${err.stack || err.message}`);
     return sendJson(res, 500, { ok: false, error: String(err.message || err) });
   }
-});
+}
+
+const server = http.createServer(handle);
+
+// ---------------------------------------------------------------------------
+// The phone's own port
+// ---------------------------------------------------------------------------
+
+let door = null;
+
+function openDoor() {
+  if (door) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const next = http.createServer((req, res) => { req.door = true; return handle(req, res); });
+    next.once('error', reject);
+    next.listen(PHONE_PORT, '0.0.0.0', () => {
+      door = next;
+      log(`phone access on port ${PHONE_PORT}`);
+      resolve();
+    });
+  });
+}
+
+function closeDoor() {
+  cancelCode();
+  door?.close();
+  door?.closeAllConnections();
+  door = null;
+}
+
+function phoneState() {
+  return { ok: true, mac: process.platform === 'darwin', door: Boolean(door), port: PHONE_PORT, addresses: door ? addresses() : [], devices: devices(), inbox: inboxState() };
+}
+
+async function checkInbox() {
+  try {
+    if (await readInbox()) startQueue();
+  } catch (err) { log(`inbox: ${err.message}`); }
+}
+
+if (meta('door') === 'on') openDoor().catch((err) => log(`phone access: ${err.message}`));
+checkInbox();
+setInterval(checkInbox, 15_000).unref();
 
 server.listen(PORT, HOST, () => {
   log(`STASH engine on http://${HOST}:${PORT}`);

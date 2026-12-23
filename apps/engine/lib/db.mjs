@@ -100,9 +100,11 @@ export function meta(key, value) {
 export function insertPosts(posts) {
   const stmt = db.prepare(`
     INSERT INTO posts
-      (ig_url, caption, image_alt, thumbnail_url, source_account, collection_name, ig_saved_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      (ig_url, caption, image_alt, thumbnail_url, source_account, collection_name, ig_saved_at, created_at, data)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(ig_url) DO UPDATE SET
+      -- Saved as a bare link and unsorted, now with text: worth another look.
+      category       = CASE WHEN posts.category = 'UNCATEGORIZED' AND COALESCE(posts.caption, '') = '' AND excluded.caption IS NOT '' THEN 'PENDING' ELSE posts.category END,
       caption        = CASE WHEN excluded.caption IS NOT '' THEN excluded.caption ELSE posts.caption END,
       thumbnail_url  = CASE WHEN excluded.thumbnail_url IS NOT '' THEN excluded.thumbnail_url ELSE posts.thumbnail_url END,
       collection_name = CASE WHEN excluded.collection_name NOT IN ('', 'Imported') THEN excluded.collection_name ELSE posts.collection_name END,
@@ -127,6 +129,7 @@ export function insertPosts(posts) {
       String(post.collection_name || '').slice(0, 200),
       post.ig_saved_at || null,
       nowIso(),
+      post.describe ? '{"describe":true}' : '{}',
     );
     if (!exists) inserted += 1;
   }
@@ -169,6 +172,11 @@ export function pendingPosts(limit = 8) {
     ORDER BY id ASC
     LIMIT ?
   `).all(limit);
+}
+
+/** Adds the page's own title and description to a save that arrived as a bare link. */
+export function describePost(id, text) {
+  db.prepare("UPDATE posts SET caption = trim(COALESCE(caption, '') || char(10) || ?, char(10)), data = '{}' WHERE id = ?").run(text.slice(0, 3000), id);
 }
 
 export function applyClassification(results) {

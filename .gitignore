@@ -39,3 +39,8 @@ npm-debug.log*
 # Extension
 apps/extension/*.zip
 /*.zip
+
+# Design review leftovers
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/

@@ -1,228 +1,320 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>STASH: find the things you saved for later</title>
-  <meta name="description" content="STASH keeps everything you save online in one place, sorts it on your own computer, and brings it back before you forget." />
-  <style>
-    :root {
-      --bg: #0b0b10;
-      --bg-raised: #14141c;
-      --border: #24242f;
-      --text: #f2f2f7;
-      --muted: #9a9aa8;
-      --accent: #f43f5e;
-      --accent-2: #d946ef;
-      --gradient: linear-gradient(135deg, #f43f5e 0%, #d946ef 100%);
-    }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: inherit; }
-    .container { max-width: 960px; margin: 0 auto; padding: 0 24px; }
-    nav {
-      position: sticky; top: 0; z-index: 10;
-      backdrop-filter: blur(10px);
-      background: rgba(11, 11, 16, 0.8);
-      border-bottom: 1px solid var(--border);
-    }
-    nav .container { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-    .logo { font-weight: 800; font-size: 20px; letter-spacing: 0.08em; }
-    .logo span { background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    nav .links { display: flex; gap: 24px; font-size: 14px; color: var(--muted); }
-    nav .links a { text-decoration: none; transition: color 0.15s; }
-    nav .links a:hover { color: var(--text); }
-    .hero { text-align: center; padding: 96px 0 72px; }
-    .hero h1 { font-size: clamp(36px, 6vw, 58px); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
-    .hero h1 .grad { background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .hero p.sub { max-width: 620px; margin: 20px auto 0; color: var(--muted); font-size: 19px; }
-    .cta-row { display: flex; gap: 16px; justify-content: center; margin-top: 40px; flex-wrap: wrap; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 10px;
-      padding: 14px 28px; border-radius: 12px; font-weight: 600; font-size: 16px;
-      text-decoration: none; transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
-    }
-    .btn:hover { transform: translateY(-2px); }
-    .btn-primary { background: var(--gradient); color: #fff; box-shadow: 0 8px 30px rgba(244, 63, 94, 0.35); }
-    .btn-secondary { background: var(--bg-raised); border: 1px solid var(--border); color: var(--text); }
-    .badge {
-      display: inline-block; padding: 6px 14px; border-radius: 999px;
-      border: 1px solid var(--border); background: var(--bg-raised);
-      font-size: 13px; color: var(--muted); margin-bottom: 24px;
-    }
-    section { padding: 64px 0; }
-    section h2 { font-size: 30px; font-weight: 700; margin-bottom: 8px; text-align: center; }
-    section .section-sub { text-align: center; color: var(--muted); margin-bottom: 40px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
-    .card {
-      background: var(--bg-raised); border: 1px solid var(--border);
-      border-radius: 16px; padding: 28px;
-    }
-    .card .emoji { font-size: 28px; margin-bottom: 14px; }
-    .card h3 { font-size: 17px; margin-bottom: 8px; }
-    .card p { color: var(--muted); font-size: 15px; }
-    ol.steps { counter-reset: step; list-style: none; max-width: 640px; margin: 0 auto; }
-    ol.steps li {
-      counter-increment: step; position: relative;
-      background: var(--bg-raised); border: 1px solid var(--border);
-      border-radius: 14px; padding: 20px 20px 20px 72px; margin-bottom: 14px;
-    }
-    ol.steps li::before {
-      content: counter(step);
-      position: absolute; left: 20px; top: 20px;
-      width: 34px; height: 34px; border-radius: 10px;
-      background: var(--gradient); color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 16px;
-    }
-    ol.steps li strong { display: block; margin-bottom: 4px; }
-    ol.steps li p { color: var(--muted); font-size: 14.5px; }
-    code {
-      background: #1d1d27; border: 1px solid var(--border);
-      padding: 2px 7px; border-radius: 6px; font-size: 13.5px;
-      font-family: ui-monospace, "SF Mono", Menlo, monospace; color: #f0abfc;
-    }
-    pre {
-      background: #1d1d27; border: 1px solid var(--border); border-radius: 12px;
-      padding: 18px 20px; overflow-x: auto; margin: 16px auto; max-width: 640px;
-      font-size: 13.5px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
-      color: #e9c46a;
-    }
-    .note {
-      max-width: 640px; margin: 24px auto 0; padding: 16px 20px;
-      background: rgba(244, 63, 94, 0.08); border: 1px solid rgba(244, 63, 94, 0.25);
-      border-radius: 12px; font-size: 14.5px; color: var(--muted);
-    }
-    footer { border-top: 1px solid var(--border); padding: 32px 0; text-align: center; color: var(--muted); font-size: 14px; }
-    footer a { color: var(--muted); }
-    footer a:hover { color: var(--text); }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STASH: find the things you saved for later</title>
+<meta name="description" content="STASH keeps everything you save online in one place, sorts it on your own computer, and brings it back before you forget.">
+<meta name="theme-color" content="#ffc31f">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="fonts/shrikhand-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Shrikhand; src: url("fonts/shrikhand-400-latin.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Anek Latin"; font-weight: 100 800; src: url("fonts/anek-latin-latin.woff2") format("woff2"); font-display: swap; }
+:root { --ink: #06282a; --red: #c91f2c; --yellow: #ffc31f; --teal: #00645f; --pink: #f78fb3; --blue: #1c4798; --mint: #e2f0ec; --strike: #4b2a24; --dot: #74483d; --ease: cubic-bezier(.16, 1, .3, 1); --side: clamp(18px, 5vw, 80px); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scrollbar-color: var(--ink) var(--yellow); }
+body { margin: 0; background: var(--yellow); color: var(--ink); font: 400 1.1875rem/1.5 "Anek Latin", "Avenir Next", system-ui, sans-serif; }
+::selection { background: var(--ink); color: var(--yellow); }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+h1, h2 { font-family: Shrikhand, "Anek Latin", sans-serif; font-weight: 400; line-height: 1.04; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: clamp(2.3rem, 5.2vw, 4.4rem); }
+h3 { font-size: 1.35rem; line-height: 1.2; font-weight: 800; }
+p { max-width: 62ch; text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 2px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+svg { display: block; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+.skip { position: absolute; left: 12px; top: -80px; background: var(--ink); color: #fff; padding: 12px 18px; z-index: 9; }
+.skip:focus { top: 12px; }
+.btn { display: inline-flex; align-items: center; min-height: 54px; padding: 10px 26px; border-radius: 6px; font-weight: 800; text-decoration: none; background: var(--yellow); color: var(--ink); transition: background-color .15s, color .15s; }
+.btn:hover { background: #fff; }
+.btn.line { background: none; color: inherit; border: 2px solid; }
+.btn.line:hover { background: #fff; color: var(--ink); border-color: #fff; }
+
+header { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--side); }
+header > a { font: 400 1.9rem/1 Shrikhand, sans-serif; text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+nav { display: flex; gap: clamp(16px, 2.4vw, 34px); }
+nav a { font-weight: 700; text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+
+/* The box */
+.hero { padding: 6px var(--side) clamp(40px, 7vh, 80px); overflow: hidden; }
+.boxed { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); min-height: min(720px, calc(100svh - 150px)); }
+.sleeve { position: relative; z-index: 2; background: var(--red); color: #fff; padding: clamp(28px, 4.4vw, 68px); display: flex; flex-direction: column; justify-content: center; gap: clamp(18px, 2.6vh, 30px); border-radius: 8px 0 0 8px; }
+.sleeve::before { content: ""; position: absolute; inset: 12px; border: 3px solid var(--yellow); pointer-events: none; }
+h1 { font-size: clamp(3rem, 6.5vw, 6rem); }
+.sleeve p { max-width: 47ch; }
+.acts { display: flex; flex-wrap: wrap; gap: 14px; }
+.tray { position: relative; background: #fff; display: flex; flex-direction: column; border-radius: 0 8px 8px 0; overflow: hidden; animation: slide 1.1s .15s var(--ease) backwards; }
+@keyframes slide { from { transform: translateX(-82%); } }
+.pick { display: grid; grid-template-columns: repeat(3, 1fr); }
+.pick button { padding: 0; border: 0; background: none; position: relative; }
+.pick button svg { width: 100%; }
+.pick button[aria-pressed=true]::after { content: ""; position: absolute; inset: 0; border: 7px solid var(--ink); }
+.pick button:focus-visible { outline-color: var(--ink); outline-offset: -10px; z-index: 1; }
+.said { padding: 18px 26px 20px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.said small { font-size: 1rem; color: #3c5b5c; margin-top: 12px; }
+.need { font-weight: 600; }
+.onphone { display: none; }
+.said strong { display: block; font-size: clamp(1.5rem, 2.5vw, 2.3rem); line-height: 1.1; font-weight: 800; margin: 4px 0 10px; }
+.strike { position: relative; border: 0; min-height: 70px; width: 100%; color: #fff; font-weight: 800; background: radial-gradient(circle, var(--dot) 1.2px, transparent 1.6px) 0 0 / 7px 7px, var(--strike); overflow: hidden; }
+.strike:focus-visible { outline-color: var(--yellow); outline-offset: -6px; }
+.strike span { background: var(--strike); padding: 4px 14px; border-radius: 4px; }
+.strike svg { position: absolute; left: 20px; top: 8px; height: 56px; width: 20px; overflow: visible; transform: rotate(24deg); }
+.strike.lit svg { left: calc(100% - 56px); }
+.strike.now svg { animation: travel .8s var(--ease); }
+.strike.now .flame { animation: flare .8s var(--ease); transform-origin: 9px 12px; }
+@keyframes travel { from { left: 20px; } 60%, to { left: calc(100% - 56px); } }
+@keyframes flare { 0%, 35% { transform: scale(0); } 60% { transform: scale(2); } }
+
+section { padding: clamp(64px, 11vh, 128px) var(--side); }
+section > h2 + p { margin-top: 22px; }
+
+/* Phone */
+.phone { background: var(--teal); color: #fff; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(36px, 6vw, 100px); padding-bottom: 0; overflow: hidden; }
+.phone > div { padding-bottom: clamp(64px, 11vh, 128px); }
+.phone h3 { margin: 30px 0 4px; color: var(--yellow); }
+.phone h2 + p { margin-top: 22px; }
+.screens { display: flex; gap: clamp(14px, 2vw, 30px); align-items: flex-end; align-self: end; }
+.screens img { display: block; width: 100%; height: auto; border: 8px solid var(--ink); border-bottom: 0; border-radius: 34px 34px 0 0; }
+.screens > :first-child { flex: 1.12; }
+.screens > :last-child { flex: 1; }
+figcaption { padding: 0 0 12px; font-size: 1rem; }
+
+/* Three */
+.three { background: var(--mint); display: grid; grid-template-columns: minmax(180px, .6fr) 1fr; gap: clamp(30px, 7vw, 120px); align-items: center; }
+.three svg { width: 100%; max-height: 460px; overflow: visible; }
+.three p { margin-top: 20px; }
+
+/* Kinds */
+.kinds { background: var(--pink); padding-inline: 0; padding-bottom: 0; }
+.kinds > h2, .kinds > p { margin-inline: var(--side); }
+.sheet { list-style: none; display: grid; grid-template-columns: repeat(13, 1fr); margin-top: 48px; }
+.sheet svg { width: 100%; }
+.sheet span { display: block; text-align: center; font-weight: 700; font-size: .9375rem; line-height: 1.15; padding: 10px 4px 16px; }
+
+/* Claude */
+.claude { background: var(--blue); color: #fff; }
+.claude blockquote { margin: 40px 0 0; display: grid; gap: 14px; max-width: 900px; }
+.claude blockquote p { font-size: clamp(1.3rem, 2.4vw, 1.9rem); line-height: 1.3; font-weight: 600; max-width: 34ch; }
+.claude blockquote p + p { justify-self: end; color: var(--yellow); }
+.claude .note { margin-top: 30px; }
+
+.stay { background: #fff; }
+dl { margin-top: 40px; display: grid; grid-template-columns: minmax(180px, .5fr) 1fr; }
+dt, dd { padding: 18px 0; border-top: 3px solid var(--ink); }
+dt { font-weight: 800; padding-right: 24px; font-size: 1.25rem; line-height: 1.25; }
+dd { max-width: none; }
+
+.setup ol { list-style: none; counter-reset: s; margin-top: 44px; display: grid; gap: 34px; }
+.setup li { counter-increment: s; display: grid; grid-template-columns: 74px minmax(0, 1fr); }
+.setup li::before { content: counter(s); font: 400 3.2rem/1 Shrikhand, sans-serif; color: var(--red); }
+.setup li p { margin-top: 4px; }
+code { font: 600 .95em ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.cmd { display: flex; align-items: stretch; max-width: 760px; margin-top: 12px; background: var(--ink); color: #fff; border-radius: 6px; overflow: hidden; }
+.cmd code { flex: 1; padding: 15px 18px; white-space: pre-wrap; }
+.cmd button { border: 0; background: #fff; color: var(--ink); font-weight: 800; min-width: 92px; margin: 5px; border-radius: 4px; }
+.setup .note { margin-top: 44px; }
+
+footer { background: var(--ink); color: #fff; padding: clamp(64px, 12vh, 130px) var(--side) 40px; }
+footer .acts { margin: 34px 0 80px; }
+footer small { font-size: 1rem; display: flex; flex-wrap: wrap; gap: 8px 28px; }
+
+@media (max-width: 1100px) { .sheet { grid-template-columns: repeat(5, 1fr); } }
+@media (max-width: 860px) {
+  .onphone { display: grid; gap: 16px; justify-items: start; margin: 22px 0; font-weight: 600; }
+  .onphone .btn { border: 0; background: var(--ink); color: #fff; }
+  .boxed { grid-template-columns: 1fr; }
+  .sleeve { border-radius: 8px 8px 0 0; padding: 38px 30px; }
+  .tray { border-radius: 0 0 8px 8px; }
+  @keyframes slide { from { transform: translateY(-70%); } }
+  h1 { font-size: clamp(2.9rem, 14vw, 5rem); }
+  nav a:nth-child(2), nav a:nth-child(4) { display: none; }
+  .phone, .three { grid-template-columns: 1fr; }
+  .phone > div { padding-bottom: 0; }
+  .three svg { max-height: 210px; width: auto; }
+  dl { grid-template-columns: 1fr; }
+  dt { padding-bottom: 4px; } dd { border: 0; padding-top: 0; }
+}
+@media (max-width: 560px) {
+  body { font-size: 1.125rem; }
+  .sheet { grid-template-columns: repeat(3, 1fr); }
+  .sheet li:last-child { grid-column: 2; }
+  .setup li { grid-template-columns: 48px minmax(0, 1fr); }
+  .setup li::before { font-size: 2.4rem; }
+  .acts .btn { flex: 1 1 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
 </head>
 <body>
-  <nav>
-    <div class="container">
-      <div class="logo">ST<span>ASH</span></div>
-      <div class="links">
-        <a href="#features">Features</a>
-        <a href="#requirements">Before you start</a>
-        <a href="#install">Set it up</a>
-        <a href="https://github.com/chaitoast/stash" target="_blank" rel="noopener">GitHub</a>
-      </div>
-    </div>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <a href="#main" aria-label="STASH">Stash</a>
+  <nav aria-label="Main">
+    <a href="#phone">On your phone</a>
+    <a href="#privacy">What stays private</a>
+    <a href="#setup">Set it up</a>
+    <a href="https://github.com/chaitoast/stash">GitHub</a>
   </nav>
+</header>
 
-  <header class="hero">
-    <div class="container">
-      <span class="badge">Open source · Runs on your own computer</span>
-      <h1>You saved it for a reason.<br /><span class="grad">Now you can find it.</span></h1>
-      <p class="sub">
-        Picture the job post you meant to answer on Sunday. It's in your saves, under a dal recipe,
-        three video hooks, and a GitHub repo you were going to try. By the time you go looking,
-        there are hundreds of them, and the job has closed. STASH keeps everything you save in one
-        place, sorts it for you, and brings things back while they're still useful.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="#install">Set it up</a>
-        <a class="btn btn-secondary" href="https://github.com/chaitoast/stash" target="_blank" rel="noopener">View on GitHub</a>
+<main id="main">
+  <div class="hero">
+    <div class="boxed">
+      <div class="sleeve">
+        <h1>You saved it for a reason.</h1>
+        <p>Picture the job post you meant to answer on Sunday. It's in your saves, under a dal recipe, three video hooks and a GitHub repo you were going to try. STASH keeps what you save in one place, sorts it on your own computer, and brings it back while it's still useful.</p>
+        <div class="acts"><a class="btn" href="#setup">Set it up</a><a class="btn line" href="https://github.com/chaitoast/stash">See the code</a></div>
+        <p class="need">You set it up on a computer, then connect your phone.</p>
+      </div>
+      <div class="tray">
+        <div class="pick" id="pick" role="group" aria-label="Example saves"></div>
+        <div class="said" aria-live="polite"><strong id="said-title">Dal tadka</strong><p id="said-step">Pressure cook the dal for four whistles, then temper it.</p><small id="said-kind">Example save, filed under Recipes. Pick another label.</small></div>
+        <button class="strike" id="strike" type="button" aria-pressed="false"><span>I used this</span></button>
       </div>
     </div>
-  </header>
+  </div>
 
-  <section id="features">
-    <div class="container">
-      <h2>What STASH does with your saves</h2>
-      <p class="section-sub">You did the hard part when you noticed something worth keeping.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>Saves from anywhere</h3>
-          <p>Press Save this page on any site: a post, a video, a job ad, a recipe, a repo. To bring in your old Instagram saves, open your Saved page and press Sync.</p>
-        </div>
-        <div class="card">
-          <h3>Sorts them for you</h3>
-          <p>A small AI model on your computer files each save: recipes, advice, hooks, creator tools, jobs, GitHub repos, books, places and more. Allow about four seconds each. It gets some wrong, and saves with no text mostly stay unsorted.</p>
-        </div>
-        <div class="card">
-          <h3>Tells you where to start</h3>
-          <p>Each save gets a next step where there is one. For a job, that's what to send, where, and the deadline if the post gave one. Check the original before you act on it.</p>
-        </div>
-        <div class="card">
-          <h3>Brings back what you forgot</h3>
-          <p>Going through hundreds of saves is a chore, so STASH picks three a week. Recent job posts come first, because they close. Another is something you saved weeks ago and never went back to.</p>
-        </div>
-        <div class="card">
-          <h3>Works with Claude</h3>
-          <p>Connect Claude and ask it for that repo you saved, or the hooks you liked. Other AI tools that support MCP can use it too.</p>
-        </div>
-        <div class="card">
-          <h3>Stays on your computer</h3>
-          <p>Your library is one file on your machine, with no account and no API key. If you connect Claude, the saves it looks up are shared with it. Nothing else is.</p>
-        </div>
-      </div>
+  <section class="phone" id="phone">
+    <div>
+      <h2>Save it from your phone, wherever you are.</h2>
+      <p>Say you're on the bus when a job post goes by. Tap Share, tap Save to STASH, and put the phone away. Recent job posts are the first thing STASH brings back.</p>
+      <h3>On an iPhone</h3>
+      <p>The link waits in your own iCloud Drive until your Mac picks it up. Your Mac can be at home, asleep.</p>
+      <h3>On Android</h3>
+      <p>Paste links into STASH at home. To save from the share menu, from anywhere, add Tailscale, a private network for your own devices.</p>
+      <h3>In the kitchen</h3>
+      <p>Scan a code once and your whole library opens on your phone while you're on the same Wi-Fi. Your computer needs to be awake for this part.</p>
+    </div>
+    <figure class="screens">
+      <div><figcaption>STASH on a phone, with example saves.</figcaption><img src="phone-week.webp" width="780" height="1500" alt="The This week screen: one job post with its label, the next step, and a striker strip that says I used this."></div>
+      <div><img src="phone-library.webp" width="780" height="1500" loading="lazy" alt="The Library screen: a search box, kinds of saves, and a list where each save has its own label and next step."></div>
+    </figure>
+  </section>
+
+  <section class="three">
+    <div id="three-art"></div>
+    <div>
+      <h2>Three a week. You can do three.</h2>
+      <p>Going through hundreds of saves is a chore, and most of us close the tab. So each week STASH puts three in front of you. Recent job posts come first, because they close. Another is something you saved weeks ago and never went back to.</p>
+      <p>Each one says where to start. For a job, that's what to send, where, and the deadline if the post gave one. Check the original before you act on it. When you've used a save, strike the match.</p>
     </div>
   </section>
 
-  <section id="requirements">
-    <div class="container">
-      <h2>Before you start</h2>
-      <p class="section-sub">STASH has two parts: a small program that keeps your library, and a Chrome extension that fills it.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>What you need</h3>
-          <p><a href="https://nodejs.org" target="_blank" rel="noopener">Node 24 or newer</a>, <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>, Google Chrome, and about 3 GB of space for the AI model.</p>
-        </div>
-        <div class="card">
-          <h3>What it has been tested on</h3>
-          <p>A Mac with an M4 chip and 16 GB of memory. An older computer will sort more slowly.</p>
-        </div>
-      </div>
-    </div>
+  <section class="kinds">
+    <h2>The filing is done for you.</h2>
+    <p>A small AI model on your computer reads each save and gives it a label. Allow about four seconds for each. It gets some wrong, and you can move those yourself. Saves that arrive with no text mostly stay unsorted.</p>
+    <ul class="sheet" id="sheet"></ul>
   </section>
 
-  <section id="install">
-    <div class="container">
-      <h2>Set it up</h2>
-      <p class="section-sub">You'll paste a few lines into a terminal once. After that, it's a button.</p>
-      <ol class="steps">
-        <li>
-          <strong>Get the AI model</strong>
-          <p>With Ollama installed, run <code>ollama pull qwen3:4b</code>.</p>
-        </li>
-        <li>
-          <strong>Start STASH</strong>
-          <p>Run <code>git clone https://github.com/chaitoast/stash.git</code>, then <code>cd stash</code>, then <code>npm start</code>. Leave that window open. Your library is at <code>http://127.0.0.1:3031</code>.</p>
-        </li>
-        <li>
-          <strong>Add the extension</strong>
-          <p>Download <a href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip" download><code>stash-extension.zip</code></a> and unzip it. In Chrome, open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked, and choose the unzipped folder.</p>
-        </li>
-        <li>
-          <strong>Save something</strong>
-          <p>On any page, click the STASH icon and press Save this page. For your Instagram saves, open your Saved page on instagram.com and press Sync Instagram saves, keeping that tab in front.</p>
-        </li>
-      </ol>
-      <div class="note">
-        STASH isn't in the Chrome Web Store yet, which is why Chrome asks for Developer mode.
-        It reads your Instagram Saved page the way you would, by scrolling, so a change on
-        Instagram's side can break the sync. If that happens, please
-        <a href="https://github.com/chaitoast/stash/issues" target="_blank" rel="noopener">tell us</a>.
-      </div>
-    </div>
+  <section class="claude">
+    <h2>Ask Claude for that repo you saved.</h2>
+    <blockquote>
+      <p>Find a GitHub repo I saved for making videos in code.</p>
+      <p>You saved Remotion, a library for making videos with React.</p>
+    </blockquote>
+    <p class="note">That's shortened from a real question to a test library. Claude can search your saves and read them, and it can't change them. Other AI tools that support MCP can connect too.</p>
   </section>
 
-  <footer>
-    <div class="container">
-      STASH ·
-      <a href="https://github.com/chaitoast/stash" target="_blank" rel="noopener">GitHub</a> ·
-      <a href="https://github.com/chaitoast/stash/issues" target="_blank" rel="noopener">Report an issue</a>
-      <br /><br />Built with Node, SQLite and Ollama
-    </div>
-  </footer>
+  <section class="stay" id="privacy">
+    <h2>What stays with you, and what doesn't.</h2>
+    <dl>
+      <dt>Your library</dt><dd>One file on your computer. There's no account and no API key.</dd>
+      <dt>Sorting</dt><dd>Runs on your computer. Your saves aren't sent anywhere to be read.</dd>
+      <dt>iPhone saves</dt><dd>The links pass through your own iCloud Drive.</dd>
+      <dt>Links from a phone</dt><dd>Your computer opens the public page once to read its title, so that site sees a visit. Pages behind a login usually give nothing.</dd>
+      <dt>Your home Wi-Fi</dt><dd>Phone access is off until you turn it on, and each phone needs a code. The connection at home isn't encrypted, so use it on Wi-Fi you trust. With Tailscale, it is encrypted.</dd>
+      <dt>Claude</dt><dd>If you connect it, Claude sees the saves it looks up.</dd>
+    </dl>
+  </section>
+
+  <section class="setup" id="setup">
+    <h2>Set it up once.</h2>
+    <div class="onphone"><p>You'll do this part on your computer. Send yourself this page and pick it up there.</p><button class="btn" id="send" type="button">Send this page</button></div>
+    <p>You'll need a computer with <a href="https://nodejs.org">Node 24 or newer</a>, <a href="https://ollama.com">Ollama</a>, Chrome, and about 3 GB of space for the AI model. It's been tested on a Mac with an M4 chip and 16 GB of memory. An older computer will sort more slowly. Saving from an iPhone needs a Mac.</p>
+    <ol>
+      <li><div><h3>Get the AI model</h3><div class="cmd"><code>ollama pull qwen3:4b</code></div></div></li>
+      <li><div><h3>Start STASH</h3><div class="cmd"><code>git clone https://github.com/chaitoast/stash.git && cd stash && npm start</code></div><p>Leave that window open. Your library is at <a href="http://127.0.0.1:3031">127.0.0.1:3031</a>.</p></div></li>
+      <li><div><h3>Connect your phone</h3><p>In your library, open Phone and settings. It walks you through the iPhone shortcut and the code for your phone's browser.</p></div></li>
+      <li><div><h3>Add the Chrome button</h3><p>Download <a href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip">stash-extension.zip</a> and unzip it. In Chrome, open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked, and choose the folder. Now you can save any page, or bring in your old Instagram saves.</p></div></li>
+    </ol>
+    <p class="note">STASH isn't in the Chrome Web Store yet, which is why Chrome asks for Developer mode. It reads your Instagram Saved page the way you would, by scrolling, so a change on Instagram's side can break the sync. If that happens, please <a href="https://github.com/chaitoast/stash/issues">tell us</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <h2>What did you mean to come back to?</h2>
+  <div class="acts"><a class="btn" href="#setup">Set it up</a></div>
+  <small><a href="https://github.com/chaitoast/stash">See the code on GitHub</a><a href="https://github.com/chaitoast/stash/issues">Report an issue</a></small>
+</footer>
+
+<script type="module">
+import { KINDS, labelSvg } from './labels.js';
+const $ = (id) => document.getElementById(id);
+const SAVES = [
+  ['RECIPE', 'Dal tadka', 'Pressure cook the dal for four whistles, then temper it.'],
+  ['JOB', 'Video editor, short form, remote', 'Email three samples to the hiring manager with the subject EDITOR.'],
+  ['HOOK', 'Three openers for talking videos', 'Start your next video with the ending.'],
+  ['REPO', 'whisper.cpp', 'Ask Claude to set it up and transcribe one of your videos.'],
+  ['LIFE_ADVICE', 'How to say no at work', 'Offer an alternative, and give your reason once.'],
+  ['TOOL', 'Colour grading for beginners', 'Open one old clip and follow the first lesson.'],
+];
+const stick = (used) => used
+  ? '<path fill="#8c7364" d="M7 24h4v28H7z"/><path fill="#1d1614" d="M6 11c0-6 6-6 6 0l-1 14H7z"/><path class="flame" fill="#ffc31f" stroke="#c91f2c" stroke-width="2" d="M9-5c7 7 7 15 0 15S2 2 9-5z"/>'
+  : '<path fill="#e0b27a" d="M7 14h4v38H7z"/><ellipse fill="#c91f2c" cx="9" cy="9" rx="5" ry="8"/>';
+const used = new Set();
+let at = 0;
+
+function show(i, first, struck) {
+  at = i;
+  const [kind, title, step] = SAVES[i];
+  [...$('pick').children].forEach((b, n) => { b.setAttribute('aria-pressed', n === i); b.innerHTML = labelSvg(SAVES[n][0], used.has(n)); });
+  $('said-kind').textContent = `Example save, filed under ${KINDS[kind].name}.${first ? ' Pick another label.' : ''}`;
+  $('said-title').textContent = title;
+  $('said-step').textContent = step;
+  const on = used.has(i);
+  $('strike').classList.toggle('lit', on);
+  $('strike').classList.toggle('now', Boolean(struck));
+  $('strike').setAttribute('aria-pressed', on);
+  $('strike').innerHTML = `<svg viewBox="0 0 18 52" aria-hidden="true">${stick(on)}</svg><span>${on ? 'Used' : 'I used this'}</span>`;
+}
+SAVES.forEach(([kind, title], i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.setAttribute('aria-label', `${KINDS[kind].one}: ${title}`);
+  b.innerHTML = labelSvg(kind);
+  b.addEventListener('click', () => show(i));
+  $('pick').append(b);
+});
+$('strike').addEventListener('click', () => { if (used.has(at)) used.delete(at); else used.add(at); show(at, false, used.has(at)); });
+show(0, true);
+
+$('three-art').innerHTML = `<svg viewBox="0 -6 78 60" role="img" aria-label="Three matches. One has been struck.">${[1, 0, 0].map((u, i) => `<g transform="translate(${i * 30} 0)">${stick(u)}</g>`).join('')}</svg>`;
+for (const [k, v] of Object.entries(KINDS)) {
+  if (k === 'PENDING' || k === 'UNCATEGORIZED') continue;
+  const li = document.createElement('li');
+  li.innerHTML = `${labelSvg(k)}<span>${v.name}</span>`;
+  $('sheet').append(li);
+}
+$('send').addEventListener('click', async () => {
+  const url = `${location.origin}${location.pathname}#setup`;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Set up STASH', url }); return; }
+    await navigator.clipboard.writeText(url);
+    $('send').textContent = 'Link copied';
+  } catch (err) { if (err.name !== 'AbortError') $('send').textContent = url; }
+});
+for (const box of document.querySelectorAll('.cmd')) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Copy' });
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(box.querySelector('code').textContent); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(box.querySelector('code')); b.textContent = 'Selected'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 2000);
+  });
+  box.append(b);
+}
+</script>
 </body>
 </html>

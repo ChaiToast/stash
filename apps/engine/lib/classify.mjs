@@ -9,7 +9,8 @@
  * happily echo its own prompt back; a schema makes that impossible.
  */
 
-import { applyClassification, logRun, pendingPosts } from './db.mjs';
+import { applyClassification, describePost, logRun, pendingPosts } from './db.mjs';
+import { describePage } from './fetchpage.mjs';
 import { githubRepo, siteOf } from './url.mjs';
 
 const OLLAMA = process.env.OLLAMA_HOST?.startsWith('http')
@@ -200,6 +201,16 @@ export function queueState() {
   return { running, processed, lastError, lastAt, model: MODEL, batch: BATCH };
 }
 
+async function describeBareLinks(batch) {
+  const bare = batch.filter((p) => p.data?.includes('"describe":true'));
+  await Promise.all(bare.map(async (p) => {
+    let text = '';
+    try { text = await describePage(p.ig_url); } catch { /* the link alone will have to do */ }
+    describePost(p.id, text);
+  }));
+  return bare.length;
+}
+
 /**
  * Classify until the queue is empty. Called after ingest and on boot; safe to call
  * repeatedly — the `running` flag collapses concurrent callers.
@@ -214,8 +225,9 @@ export async function processQueue() {
   try {
     // Every pass moves its posts out of PENDING, so this ends when the queue is empty.
     for (;;) {
-      const batch = pendingPosts(BATCH);
+      let batch = pendingPosts(BATCH);
       if (!batch.length) break;
+      if (await describeBareLinks(batch)) batch = pendingPosts(BATCH);
 
       try {
         const results = await classifyWithRetry(batch);

@@ -114,7 +114,9 @@ export function listPosts({ category, q, limit = 60, offset = 0, status } = {}) 
     where.push('category = ?');
     args.push(category);
   }
-  if (status && status !== 'ALL') {
+  if (status === 'ACTIVE') {
+    where.push("status != 'archived'");
+  } else if (status && status !== 'ALL') {
     where.push('status = ?');
     args.push(status);
   }
@@ -169,11 +171,11 @@ export function hydrate(row) {
 export function actions(week = isoWeek()) {
   return db.prepare(`
     SELECT a.*, p.title AS post_title, p.category AS post_category, p.ig_url AS post_url,
-           p.thumbnail_url AS post_thumbnail
+           p.thumbnail_url AS post_thumbnail, p.data AS post_data
     FROM actions a
     LEFT JOIN posts p ON p.id = a.post_id
     WHERE a.week = ?
-    ORDER BY a.done ASC, a.id ASC
+    ORDER BY a.id ASC
   `).all(week).map((r) => ({
     id: r.id,
     kind: r.kind,
@@ -186,6 +188,8 @@ export function actions(week = isoWeek()) {
       category: r.post_category,
       url: r.post_url,
       thumbnail: r.post_thumbnail,
+      site: siteOf(r.post_url),
+      data: (() => { try { return JSON.parse(r.post_data); } catch { return {}; } })(),
     } : null,
   }));
 }
@@ -193,33 +197,26 @@ export function actions(week = isoWeek()) {
 /**
  * Build (or rebuild) this week's three actions.
  *
- * Deterministic on purpose: one sorting job if the queue is dirty, a recent job ad because
+ * Deterministic on purpose: a recent job ad because
  * those expire, one save you have probably forgotten, then the categories you save most.
  */
 export function buildPlan({ force = false } = {}) {
   const week = isoWeek();
-  const existing = actions(week);
-
-  if (existing.length && !force) {
-    return { ok: true, week, created: 0, actions: existing };
-  }
 
   if (force) db.prepare('DELETE FROM actions WHERE week = ? AND done = 0').run(week);
+  // Older versions added a "sort your queue" chore. Sorting runs by itself.
+  db.prepare("DELETE FROM actions WHERE week = ? AND kind = 'sort' AND done = 0").run(week);
+
+  const kept = actions(week);
+  if (kept.length >= 3) return { ok: true, week, created: 0, actions: kept };
 
   const s = stats();
   const created = [];
 
-  if (s.pending > 0) {
-    db.prepare('INSERT INTO actions (week, post_id, kind, text, why, created_at) VALUES (?, NULL, ?, ?, ?, ?)')
-      .run(week, 'sort', `Sort ${s.pending} unclassified save${s.pending === 1 ? '' : 's'}`,
-        'Nothing else is trustworthy until the queue is empty.', nowIso());
-    created.push('sort');
-  }
-
   const DAY = 86400000;
   const picked = [];
   const pick = (extra, args, order, why) => {
-    if (created.length + picked.length >= 3) return;
+    if (kept.length + picked.length >= 3) return;
     const skip = picked.map((p) => p.post.id);
     const post = db.prepare(`
       SELECT * FROM posts
