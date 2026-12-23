@@ -31,6 +31,7 @@ export type ExtensionStorage = {
 
 export type Message =
   | { type: "START_SYNC"; tabId: number }
+  | { type: "SAVE_PAGE"; tabId: number }
   | { type: "START_SCRAPE" }
   | { type: "SYNC_STARTED" }
   | { type: "SCRAPE_PROGRESS"; found: number; scrolls: number }

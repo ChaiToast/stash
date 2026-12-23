@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>STASH: find the things you saved on Instagram</title>
-  <meta name="description" content="STASH sorts your Instagram saves into a searchable library, using an AI model that runs on your own computer." />
+  <title>STASH: find the things you saved for later</title>
+  <meta name="description" content="STASH keeps everything you save online in one place, sorts it on your own computer, and brings it back before you forget." />
   <style>
     :root {
       --bg: #0b0b10;
@@ -123,10 +123,10 @@
       <span class="badge">Open source · Runs on your own computer</span>
       <h1>You saved it for a reason.<br /><span class="grad">Now you can find it.</span></h1>
       <p class="sub">
-        Picture a Tuesday night, paneer in the fridge, and a recipe you know you saved back in
-        March. It's in there somewhere, under four hundred other posts. STASH gathers your
-        Instagram saves, sorts them into recipes, workouts, books, places and more, and gives you
-        one search box for all of it.
+        Picture the job post you meant to answer on Sunday. It's in your saves, under a dal recipe,
+        three video hooks, and a GitHub repo you were going to try. By the time you go looking,
+        there are hundreds of them, and the job has closed. STASH keeps everything you save in one
+        place, sorts it for you, and brings things back while they're still useful.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="#install">Set it up</a>
@@ -141,24 +141,28 @@
       <p class="section-sub">You did the hard part when you noticed something worth keeping.</p>
       <div class="grid">
         <div class="card">
-          <h3>Collects them</h3>
-          <p>Open your Saved page, press Start Sync, and leave the tab in front while STASH scrolls to the end. If you'd rather not use Chrome, import the data file Instagram gives you.</p>
+          <h3>Saves from anywhere</h3>
+          <p>Press Save this page on any site: a post, a video, a job ad, a recipe, a repo. To bring in your old Instagram saves, open your Saved page and press Sync.</p>
         </div>
         <div class="card">
-          <h3>Sorts them</h3>
-          <p>A small AI model on your computer reads each caption, files the post under one of nine categories, and writes a title and a one-line summary. Allow about three seconds a save. It gets some wrong, and posts without a caption mostly stay unsorted.</p>
+          <h3>Sorts them for you</h3>
+          <p>A small AI model on your computer files each save: recipes, advice, hooks, creator tools, jobs, GitHub repos, books, places and more. Allow about four seconds each. It gets some wrong, and saves with no text mostly stay unsorted.</p>
         </div>
         <div class="card">
-          <h3>Finds them</h3>
-          <p>Search titles, captions, tags and accounts, or open a category and browse. Every card links back to the original post.</p>
+          <h3>Tells you where to start</h3>
+          <p>Each save gets a next step where there is one. For a job, that's what to send, where, and the deadline if the post gave one. Check the original before you act on it.</p>
         </div>
         <div class="card">
-          <h3>Gets you using them</h3>
-          <p>Each week STASH picks three saves from the categories you save most: a recipe to cook, say, or a workout to try. Tick one off and it's marked done in your library.</p>
+          <h3>Brings back what you forgot</h3>
+          <p>Going through hundreds of saves is a chore, so STASH picks three a week. Recent job posts come first, because they close. Another is something you saved weeks ago and never went back to.</p>
         </div>
         <div class="card">
-          <h3>Keeps them yours</h3>
-          <p>Your library is one file on your computer. There is no account and no API key, and your saves are never sent to an AI company.</p>
+          <h3>Works with Claude</h3>
+          <p>Connect Claude and ask it for that repo you saved, or the hooks you liked. Other AI tools that support MCP can use it too.</p>
+        </div>
+        <div class="card">
+          <h3>Stays on your computer</h3>
+          <p>Your library is one file on your machine, with no account and no API key. If you connect Claude, the saves it looks up are shared with it. Nothing else is.</p>
         </div>
       </div>
     </div>
@@ -199,14 +203,14 @@
           <p>Download <a href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip" download><code>stash-extension.zip</code></a> and unzip it. In Chrome, open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked, and choose the unzipped folder.</p>
         </li>
         <li>
-          <strong>Sync your saves</strong>
-          <p>Open your Saved page on instagram.com, click the STASH icon, and press Start Sync. Your posts appear in the library first, and the sorting catches up behind them.</p>
+          <strong>Save something</strong>
+          <p>On any page, click the STASH icon and press Save this page. For your Instagram saves, open your Saved page on instagram.com and press Sync Instagram saves, keeping that tab in front.</p>
         </li>
       </ol>
       <div class="note">
         STASH isn't in the Chrome Web Store yet, which is why Chrome asks for Developer mode.
-        It reads your Saved page the way you would, by scrolling, so a change on Instagram's side
-        can break it. If that happens, please
+        It reads your Instagram Saved page the way you would, by scrolling, so a change on
+        Instagram's side can break the sync. If that happens, please
         <a href="https://github.com/chaitoast/stash/issues" target="_blank" rel="noopener">tell us</a>.
       </div>
     </div>

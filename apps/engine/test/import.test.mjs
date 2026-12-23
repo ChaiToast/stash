@@ -27,7 +27,12 @@ test('saved_collections.json reads the account beside the link', () => {
   assert.equal(post.ig_saved_at, '2025-10-09T08:53:20.000Z');
 });
 
-test('plain links work, other URLs and repeats are ignored', () => {
+test('an export only yields Instagram posts, other URLs and repeats are ignored', () => {
   const posts = extractPosts({ urls: ['https://www.instagram.com/p/X/', 'https://www.instagram.com/p/X/', 'https://example.com/p/Y/', 'https://www.instagram.com/someone/'] });
   assert.equal(posts.length, 1);
+});
+
+test('pasted links can come from any site', () => {
+  const posts = extractPosts(['https://github.com/a/b', 'https://example.com/job', 'not a link'], 'Imported', { anySite: true });
+  assert.deepEqual(posts.map((p) => p.ig_url), ['https://github.com/a/b', 'https://example.com/job']);
 });

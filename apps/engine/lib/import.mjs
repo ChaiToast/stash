@@ -7,6 +7,7 @@
  * The walk is generic, so a changed wrapper key does not break the import.
  */
 
+const ANY_LINK = /https?:\/\/[^\s"'<>\\]+/i;
 const POST_LINK = /https?:\/\/(?:www\.)?instagram\.com\/[^\s"'<>\\]+/i;
 const MAX_LINKS = 20_000;
 const MAX_DEPTH = 12;
@@ -33,15 +34,17 @@ function timestampIn(node) {
   return null;
 }
 
-export function extractPosts(input, collection = 'Imported') {
+/** `anySite` is for links the user pasted. Exports are full of unrelated links, so there only posts count. */
+export function extractPosts(input, collection = 'Imported', { anySite = false } = {}) {
   const found = new Map();
 
   const visit = (node, context, depth) => {
     if (node == null || depth > MAX_DEPTH || found.size >= MAX_LINKS) return;
 
     if (typeof node === 'string') {
-      const url = node.match(POST_LINK)?.[0];
-      if (!url || !/\/(?:p|reel)\//i.test(url) || found.has(url)) return;
+      const url = node.match(anySite ? ANY_LINK : POST_LINK)?.[0];
+      if (!url || found.has(url)) return;
+      if (!anySite && !/\/(?:p|reel)\//i.test(url)) return;
       found.set(url, {
         ig_url: url,
         caption: '',

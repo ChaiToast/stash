@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const CAT_LABEL = {
   RECIPE: 'Recipes', WORKOUT: 'Workouts', BOOK: 'Books', MOVIE: 'Films', SHOW: 'Shows',
   LIFE_ADVICE: 'Life advice', PRODUCT: 'Products', TRAVEL: 'Travel',
+  HOOK: 'Hooks & ideas', TOOL: 'Tools & how-tos', REPO: 'GitHub repos', JOB: 'Jobs',
   AESTHETIC: 'Aesthetic', UNCATEGORIZED: 'Unsorted', PENDING: 'Classifying',
 };
 
@@ -191,9 +192,10 @@ function postCard(p) {
       el('span', { class: 'conf', text: conf })),
     el('h3', { text: p.title || 'Untitled save' }),
     p.summary ? el('p', { text: p.summary }) : null,
+    p.data?.next_step ? el('p', { class: 'next', text: `Next: ${p.data.next_step}` }) : null,
     p.tags?.length ? el('div', { class: 'tags' }, ...p.tags.slice(0, 3).map((t) => el('span', { class: 'tag', text: t }))) : null,
     el('div', { class: 'post-foot' },
-      el('span', { class: 'post-src', text: [p.account && `@${p.account}`, p.collection].filter(Boolean).join(' · ') || 'no account' }),
+      el('span', { class: 'post-src', text: [p.account && `@${p.account}`, p.site].filter(Boolean).join(' · ') }),
       el('div', { class: 'post-actions' }, done, open)));
 }
 

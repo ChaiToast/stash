@@ -168,16 +168,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     // -- import (no Chrome required) ---------------------------------------
-    // Accepts an Instagram data export (saved_posts.json), an array of URLs, or
-    // anything in between. We only trust one thing in it: Instagram post URLs.
+    // An Instagram data export (only post links are read), or pasted links from any site.
     if (route === '/api/import' && req.method === 'POST') {
       const body = parseBody(await readBody(req, 24 * 1024 * 1024));
-      const posts = extractPosts(body, body.collection || 'Imported');
+      const posts = Array.isArray(body.urls)
+        ? extractPosts(body.urls, body.collection || 'Imported', { anySite: true })
+        : extractPosts(body, body.collection || 'Imported');
 
       if (!posts.length) {
         return sendJson(res, 400, {
           ok: false,
-          error: 'no Instagram post or reel URLs found in that file',
+          error: 'no links found in that',
         });
       }
 

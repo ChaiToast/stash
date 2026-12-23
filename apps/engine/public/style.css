@@ -311,3 +311,5 @@ main { position: relative; z-index: 1; max-width: 1360px; margin: 0 auto; paddin
   .grid { grid-template-columns: 1fr; }
   .foot { flex-direction: column; padding: 12px 14px 20px; }
 }
+
+.post p.next { color: var(--text, #e8f1ff); }

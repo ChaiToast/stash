@@ -10,6 +10,8 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
+import { instagramCode, normalizeUrl } from './url.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = process.env.STASH_DATA || path.join(__dirname, '..', 'data');
 export const DB_FILE = path.join(DATA_DIR, 'stash.db');
@@ -95,21 +97,6 @@ export function meta(key, value) {
   return value;
 }
 
-/** Normalises an Instagram URL so /p/abc, /user/p/abc and /reel/abc/ are one save. */
-export function normalizeUrl(input) {
-  if (!input) return null;
-  try {
-    const url = new URL(input, 'https://www.instagram.com');
-    const m = url.pathname.match(/^\/(?:([^/]+)\/)?(p|reel)\/([^/]+)/);
-    if (!m) return null;
-    // Canonical form drops both the username and the p/reel distinction: the
-    // shortcode is the identity, and the same post is served at both paths.
-    return `https://www.instagram.com/p/${m[3]}/`;
-  } catch {
-    return null;
-  }
-}
-
 export function insertPosts(posts) {
   const stmt = db.prepare(`
     INSERT INTO posts
@@ -160,8 +147,7 @@ export function dedupeByShortcode() {
   let removed = 0;
 
   for (const row of rows) {
-    const m = String(row.ig_url).match(/\/(?:p|reel)\/([^/?#]+)/);
-    const key = m ? m[1] : row.ig_url;
+    const key = instagramCode(row.ig_url) ?? row.ig_url;
     if (!keeper.has(key)) {
       keeper.set(key, row.id);
       continue;

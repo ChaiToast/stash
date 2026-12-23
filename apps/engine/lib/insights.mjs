@@ -7,6 +7,7 @@
  */
 
 import { db, nowIso } from './db.mjs';
+import { siteOf } from './url.mjs';
 
 const VERB = {
   RECIPE: { kind: 'cook', verb: 'Cook' },
@@ -15,6 +16,10 @@ const VERB = {
   MOVIE: { kind: 'watch', verb: 'Watch' },
   SHOW: { kind: 'watch', verb: 'Start' },
   LIFE_ADVICE: { kind: 'apply', verb: 'Apply' },
+  HOOK: { kind: 'make', verb: 'Use' },
+  TOOL: { kind: 'try', verb: 'Try' },
+  REPO: { kind: 'try', verb: 'Try' },
+  JOB: { kind: 'apply', verb: 'Apply for' },
   PRODUCT: { kind: 'try', verb: 'Try' },
   TRAVEL: { kind: 'plan', verb: 'Plan' },
   AESTHETIC: { kind: 'make', verb: 'Recreate' },
@@ -114,9 +119,11 @@ export function listPosts({ category, q, limit = 60, offset = 0, status } = {}) 
     args.push(status);
   }
   if (q) {
-    where.push("(title LIKE ? OR caption LIKE ? OR summary LIKE ? OR source_account LIKE ? OR tags LIKE ?)");
-    const like = `%${q}%`;
-    args.push(like, like, like, like, like);
+    // Every word has to appear somewhere, in any order.
+    for (const word of String(q).trim().split(/\s+/).slice(0, 8)) {
+      where.push('(title LIKE ? OR caption LIKE ? OR summary LIKE ? OR source_account LIKE ? OR tags LIKE ? OR ig_url LIKE ?)');
+      args.push(...Array(6).fill(`%${word}%`));
+    }
   }
 
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -140,6 +147,7 @@ export function hydrate(row) {
   return {
     id: row.id,
     url: row.ig_url,
+    site: siteOf(row.ig_url),
     caption: row.caption,
     thumbnail: row.thumbnail_url,
     account: row.source_account,
@@ -185,8 +193,8 @@ export function actions(week = isoWeek()) {
 /**
  * Build (or rebuild) this week's three actions.
  *
- * Deterministic on purpose: one sorting job if the queue is dirty, then the three
- * categories you save most, each with the newest untouched post in it.
+ * Deterministic on purpose: one sorting job if the queue is dirty, a recent job ad because
+ * those expire, one save you have probably forgotten, then the categories you save most.
  */
 export function buildPlan({ force = false } = {}) {
   const week = isoWeek();
@@ -208,33 +216,44 @@ export function buildPlan({ force = false } = {}) {
     created.push('sort');
   }
 
-  const ranked = s.categories
-    .filter((c) => c.category !== 'UNCATEGORIZED' && VERB[c.category]);
-
-  for (const c of ranked) {
-    if (created.length >= 3) break;
-
+  const DAY = 86400000;
+  const picked = [];
+  const pick = (extra, args, order, why) => {
+    if (created.length + picked.length >= 3) return;
+    const skip = picked.map((p) => p.post.id);
     const post = db.prepare(`
       SELECT * FROM posts
-      WHERE category = ? AND status = 'new'
+      WHERE status = 'new' AND category NOT IN ('PENDING', 'UNCATEGORIZED')
         AND COALESCE(json_extract(data, '$.actionable'), 1) = 1
         AND id NOT IN (SELECT COALESCE(post_id, -1) FROM actions WHERE week = ?)
-      ORDER BY COALESCE(classified_at, created_at) DESC
-      LIMIT 1
-    `).get(c.category, week);
+        AND id NOT IN (${skip.map(() => '?').join(',') || '-1'})
+        AND ${extra}
+      ORDER BY ${order} LIMIT 1
+    `).get(week, ...skip, ...args);
+    if (post && VERB[post.category]) picked.push({ post, why: why(post) });
+  };
+  const saved = 'COALESCE(ig_saved_at, created_at)';
+  const ago = (days) => new Date(Date.now() - days * DAY).toISOString();
 
-    if (!post) continue;
+  pick(`category = 'JOB' AND ${saved} >= ?`, [ago(21)], `${saved} DESC`,
+    () => 'Saved recently, and job posts close.');
+  pick(`${saved} < ?`, [ago(14)], `${saved} ASC`, (post) => {
+    const days = Math.floor((Date.now() - new Date(post.ig_saved_at || post.created_at)) / DAY);
+    return `You saved this ${days} days ago and haven't come back to it.`;
+  });
+  for (const c of s.categories.filter((x) => VERB[x.category])) {
+    if (picked.some((p) => p.post.category === c.category)) continue;
+    pick('category = ?', [c.category], 'COALESCE(classified_at, created_at) DESC',
+      () => `One of ${c.count} you saved like this.`);
+  }
 
-    const map = VERB[c.category];
-    const title = post.title || 'Untitled save';
-    const label = c.category.toLowerCase().replace('_', ' ');
+  for (const { post, why } of picked) {
+    const { kind, verb } = VERB[post.category];
+    const next = hydrate(post).data.next_step;
     db.prepare('INSERT INTO actions (week, post_id, kind, text, why, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(
-        week, post.id, map.kind, `${map.verb} “${title}”`,
-        `${c.count} ${label} ${c.count === 1 ? 'save' : 'saves'} — among your most-saved categories. This is the newest you have not opened.`,
-        nowIso(),
-      );
-    created.push(map.kind);
+      .run(week, post.id, kind, `${verb} “${post.title || 'Untitled save'}”`,
+        [next && `Start here: ${next.replace(/[.\s]+$/, '')}.`, why].filter(Boolean).join(' '), nowIso());
+    created.push(kind);
   }
 
   return { ok: true, week, created: created.length, actions: actions(week) };

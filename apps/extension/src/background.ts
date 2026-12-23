@@ -23,13 +23,76 @@ function mapPostForApi(post: ScrapedPost) {
  * saves immediately and classifies them in the background. The old Supabase path is
  * kept for anyone pointing at a hosted deployment.
  */
+function engineFrom(storage: Awaited<ReturnType<typeof getStorage>>) {
+  const baseUrl = (storage.supabaseUrl ?? DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
+  const token =
+    storage.supabaseAccessToken && storage.supabaseAccessToken !== "local"
+      ? storage.supabaseAccessToken
+      : null;
+  return { baseUrl, token };
+}
+
+/** Runs inside the page, so it cannot use anything defined outside itself. */
+function readPage() {
+  const clean = (text: string | null | undefined) =>
+    (text ?? "").replace(/\s+/g, " ").trim();
+  const meta = (name: string) =>
+    clean(
+      document.querySelector<HTMLMetaElement>(
+        `meta[property="${name}"], meta[name="${name}"]`,
+      )?.content,
+    );
+  const body = document.querySelector<HTMLElement>("article, main, [role=main]") ?? document.body;
+  const parts = [
+    clean(document.title),
+    clean(window.getSelection()?.toString()).slice(0, 1500),
+    meta("description") || meta("og:description"),
+    clean(body?.innerText).slice(0, 1500),
+  ];
+  return {
+    url: window.location.href,
+    text: [...new Set(parts.filter(Boolean))].join("\n"),
+    image: meta("og:image"),
+  };
+}
+
+/** Saves the open tab. Only ever runs when the user presses the button. */
+async function savePage(tabId: number): Promise<{ ok: boolean; already?: boolean; error?: string }> {
+  let page: ReturnType<typeof readPage> | undefined;
+  try {
+    const [injected] = await chrome.scripting.executeScript({ target: { tabId }, func: readPage });
+    page = injected?.result ?? undefined;
+  } catch {
+    page = undefined;
+  }
+  if (!page) return { ok: false, error: "Chrome doesn't let extensions read this page." };
+
+  const { baseUrl, token } = engineFrom(await getStorage());
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api/ingest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        posts: [{ ig_url: page.url, caption: page.text, thumbnail_url: page.image }],
+      }),
+    });
+  } catch {
+    return { ok: false, error: "Could not reach the STASH engine. Check that it is running." };
+  }
+  if (!response.ok) return { ok: false, error: `The STASH engine answered ${response.status}.` };
+  const result = (await response.json()) as { inserted: number; deduped: number };
+  if (!result.inserted && !result.deduped) return { ok: false, error: "This page can't be saved." };
+  return { ok: true, already: result.inserted === 0 };
+}
+
 async function uploadPosts(posts: ScrapedPost[], stillLoading: boolean): Promise<void> {
   const storage = await getStorage();
-  const baseUrl = (storage.supabaseUrl ?? DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
+  const { baseUrl, token } = engineFrom(storage);
   const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(baseUrl);
-  const token = storage.supabaseAccessToken && storage.supabaseAccessToken !== "local"
-    ? storage.supabaseAccessToken
-    : null;
   const userId = storage.userId || "local";
 
   if (!local && !token) {
@@ -142,6 +205,10 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
           error: error instanceof Error ? error.message : "Could not start the sync.",
         });
       });
+      return true;
+
+    case "SAVE_PAGE":
+      void savePage(message.tabId).then(sendResponse);
       return true;
 
     case "SYNC_STARTED":

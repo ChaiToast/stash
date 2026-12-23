@@ -16,6 +16,8 @@ const syncMessageEl = document.getElementById("sync-message")!;
 const syncErrorEl = document.getElementById("sync-error")!;
 const lastSyncEl = document.getElementById("last-sync")!;
 const syncButton = document.getElementById("sync-button") as HTMLButtonElement;
+const saveButton = document.getElementById("save-button") as HTMLButtonElement;
+const saveMessageEl = document.getElementById("save-message")!;
 const dashboardButton = document.getElementById(
   "dashboard-button",
 ) as HTMLButtonElement;
@@ -132,7 +134,7 @@ function renderState(state: ExtensionStorage): void {
     ["scraping", "uploading", "classifying"].includes(state.syncStatus) &&
     Date.now() - state.updatedAt < STALE_SYNC_MS;
   syncButton.disabled = busy;
-  syncButton.textContent = busy ? "Syncing..." : "Start Sync";
+  syncButton.textContent = busy ? "Syncing..." : "Sync Instagram saves";
 
   supabaseUrlInput.value = state.supabaseUrl ?? DEFAULT_SUPABASE_URL;
   userIdInput.value = state.userId ?? "";
@@ -196,6 +198,25 @@ syncButton.addEventListener("click", async () => {
     syncErrorEl.classList.remove("hidden");
     syncButton.disabled = false;
   }
+});
+
+saveButton.addEventListener("click", async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id) return;
+
+  saveButton.disabled = true;
+  saveButton.textContent = "Saving...";
+  const result = (await chrome.runtime
+    .sendMessage({ type: "SAVE_PAGE", tabId: tab.id } satisfies Message)
+    .catch(() => null)) as { ok: boolean; already?: boolean; error?: string } | null;
+  saveButton.disabled = false;
+  saveButton.textContent = "Save this page";
+  saveMessageEl.textContent = result?.ok
+    ? result.already
+      ? "Already in your library."
+      : "Saved. It will be sorted in a few seconds."
+    : (result?.error ?? "Could not save this page.");
+  saveMessageEl.className = result?.ok ? "sync-message" : "sync-error";
 });
 
 dashboardButton.addEventListener("click", async () => {

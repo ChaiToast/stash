@@ -1,6 +1,7 @@
 # STASH
 
-Turn Instagram saves into a small library you actually use.
+For everyone who saves things for later and then forgets them. Save any page, from any site, and
+STASH sorts it, says what to do first, and brings back a few each week.
 
 One Node process, one SQLite file, one local AI model. No account, no API key, no per-post cost.
 
@@ -20,14 +21,28 @@ install step. Then add the extension:
 
 1. Download `stash-extension.zip` from the [latest release](https://github.com/ChaiToast/stash/releases/latest) and unzip it, or build it (below).
 2. `chrome://extensions` → Developer mode → **Load unpacked** → the unzipped folder.
-3. Open `instagram.com/<you>/saved`, click STASH, press **Start Sync**. Keep the tab in front.
+3. On any page, click STASH and press **Save this page**.
+4. For old Instagram saves, open `instagram.com/<you>/saved`, click STASH and press
+   **Sync Instagram saves**. Keep the tab in front.
+
+## Use it from Claude
+
+With the engine running:
+
+```bash
+claude mcp add --scope user stash -- node "$(pwd)/apps/engine/mcp.mjs"
+```
+
+Then ask for "the video repo I saved" or "hooks from my stash". Any MCP client that can run a
+local command works. The connection is read-only. Saves that Claude looks up are sent to Claude as
+part of your conversation; everything else stays on your computer.
 
 ---
 
 ## What runs now
 
 ```
-Instagram Saved ──► Chrome MV3 extension ─┐
+Any page, Instagram Saved ─► extension ───┐
                                           ├─► POST /api/ingest ─► SQLite (posts)
 Instagram data export ─► Import box ──────┘         │
                                                     ▼
@@ -44,13 +59,13 @@ Instagram data export ─► Import box ──────┘         │
   the background. The browser never waits for the model.
 - **Classification:** `qwen3:4b` with a *JSON schema* (`format: <schema>`), not bare `"json"`.
   Qwen3 echoed its prompt under the loose format and returned reasoning under a plain prompt.
-- **Batches:** four posts at a time, captions trimmed to 600 characters. A post missing from the
+- **Batches:** four posts at a time, captions trimmed to 900 characters. A post missing from the
   answer is retried alone. If Ollama is down, posts stay queued instead of being marked failed.
 - **Deduplication:** a post is identified by its shortcode, so `/p/abc/`, `/reel/abc/`,
   `/user/p/abc/` and a trailing slash are one row. A startup pass cleans older duplicates.
 - **Most saved:** SQL over the categories, with share percentages and top account/collection/tags.
-- **Plan:** deterministic SQL. It picks the top three categories and the newest unopened save in
-  each, then writes three actions. Posts the model marked as not actionable, such as jokes,
+- **Plan:** deterministic SQL, three actions: a job post from the last three weeks, a save untouched
+  for two weeks or more, then your most-saved categories. Posts the model marked as not actionable, such as jokes,
   are skipped. The model never chooses a film or book that was never saved.
 - **Checklist:** ticking an action also marks its source post `done`.
 
@@ -82,7 +97,7 @@ The engine UI has an **Import saves** panel with two doors:
 1. **Instagram export.** Instagram → Settings → Your activity → *Download your information*,
    select **Saved**, download the JSON, and drop `saved_posts.json` into the file input. The
    importer walks the file and keeps only Instagram post/reel URLs.
-2. **Paste links.** One URL per line.
+2. **Paste links.** One URL per line, from any site.
 
 ```bash
 curl -s -X POST http://127.0.0.1:3031/api/import \
@@ -116,7 +131,7 @@ says so if it had to give up while loading.
 | Method | Route | Purpose |
 |---|---|---|
 | `POST` | `/api/ingest` | Receive posts, store, queue classification. 202. |
-| `POST` | `/api/import` | Import an Instagram export or a list of URLs. |
+| `POST` | `/api/import` | Import an Instagram export, or `{"urls": []}` from any site. |
 | `GET` | `/api/health` | Engine, model, queue, categories. |
 | `GET` | `/api/stats` | Totals, category shares, top account/collection/tags. |
 | `GET` | `/api/most-saved` | The same breakdown, focused. |
@@ -136,11 +151,11 @@ says so if it had to give up while loading.
 
 On an M4 Mac with 16 GB RAM, using made-up captions and a mock Saved page:
 
-- **Sorting:** 21 of 23 labelled posts landed in the right category, at about 3.4 s per post.
-  Posts that fit no category (job listings, prompts) are often filed under the wrong one.
+- **Sorting:** 20 of 22 labelled saves across all 13 categories landed in the right one, at about
+  3.6 s each. Tutorials are sometimes filed as hooks.
 - **Sync:** 120 of 120 posts collected on a normal page, with a 4 s stall, with a 12 s stall behind
   a loader, on a page that unloads old posts, and when Saved is opened from inside Instagram.
-- **Import:** `npm test` covers both Instagram export formats.
+- **Import and links:** `npm test` covers Instagram exports, pasted links and duplicate handling.
 
 It has not yet been measured on a large real library.
 
@@ -149,7 +164,9 @@ It has not yet been measured on a large real library.
 ## Security
 
 - The engine listens on loopback only and refuses API calls from other websites.
-- The extension accepts no messages from web pages.
+- The extension accepts no messages from web pages, and reads a page only when you press a button.
+- Saved text comes from strangers. A page written to trick the sorter can get itself a wrong title or
+  category, so check the original before following a next step.
 
 ---
 
@@ -200,7 +217,9 @@ apps/engine/
   server.mjs          HTTP API + static UI
   lib/db.mjs          node:sqlite schema, ingest, dedupe, queue rows
   lib/classify.mjs    Ollama client, JSON schema, confidence floor, queue
+  mcp.mjs             read-only search for Claude and other MCP clients
   lib/import.mjs      Instagram export and link reader
+  lib/url.mjs         link clean-up, one save per page
   lib/insights.mjs    stats, most-saved, plan, actions
   public/             library UI (no framework, no build)
   data/stash.db       your library (WAL)

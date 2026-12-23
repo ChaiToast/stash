@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="dark" />
-<title>STASH — your saved posts, finally usable</title>
+<title>STASH: everything you saved, ready when you need it</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23040b14'/><path d='M9 8h14v17l-7-4-7 4z' fill='none' stroke='%233fe0ff' stroke-width='2'/></svg>" />
 <link rel="stylesheet" href="/style.css" />
 </head>
@@ -17,7 +17,7 @@
     <span class="mark" aria-hidden="true"></span>
     <div>
       <h1>STASH</h1>
-      <p>Your saves, sorted, and turned into something you actually do.</p>
+      <p>Everything you saved for later, ready when you need it.</p>
     </div>
   </div>
 
@@ -56,7 +56,7 @@
         <button class="mini" id="btn-plan" type="button">Regenerate</button>
       </header>
       <div class="plan" id="plan"><div class="empty">No plan yet.</div></div>
-      <p class="hint">Three new actions a week, chosen from your most-saved categories. Ticking one marks the source save done.</p>
+      <p class="hint">Three saves a week, including one you may have forgotten. Tick one off and it's marked done.</p>
     </article>
 
     <article class="card">
@@ -90,7 +90,7 @@
           <input type="file" id="import-file" accept=".json,application/json" />
           <span>Choose your Instagram export — <code>saved_posts.json</code></span>
         </label>
-        <textarea id="import-text" rows="3" placeholder="…or paste Instagram post / reel links, one per line"></textarea>
+        <textarea id="import-text" rows="3" placeholder="…or paste links from any site, one per line"></textarea>
         <div class="import-actions">
           <button class="btn" id="btn-import" type="button">Import</button>
           <span class="hint" id="import-note">Nothing leaves this Mac.</span>
@@ -106,6 +106,7 @@
 <section class="setup" id="setup" hidden>
   <h2>Nothing here yet — pick a door</h2>
   <ol>
+    <li><b>Any page:</b> click the STASH icon in Chrome and press <b>Save this page</b>.</li>
     <li><b>No Chrome:</b> open Instagram → Settings → Your activity → Download your information, choose <b>Saved</b>, then drop <code>saved_posts.json</code> into Import above.</li>
     <li><b>Chrome:</b> load unpacked <code>stash/apps/extension/dist</code> at <b>chrome://extensions</b>.</li>
     <li>Open <b>instagram.com/yourname/saved</b>, click STASH and press <b>Start Sync</b>. Saves land here immediately; classification fills in behind them.</li>
