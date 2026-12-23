@@ -6,6 +6,9 @@
     "packages/*"
   ],
   "scripts": {
+    "start": "node apps/engine/server.mjs",
+    "test": "node --test apps/engine/test/*.test.mjs",
+    "extension:package": "npm run package --workspace=@stash/extension",
     "dev": "turbo dev",
     "build": "turbo build",
     "lint": "turbo lint",

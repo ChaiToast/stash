@@ -47,27 +47,27 @@
           Start Sync
         </button>
         <button id="dashboard-button" class="button button-secondary" type="button">
-          Open Dashboard
+          Open library
         </button>
       </section>
 
       <details class="auth-panel">
-        <summary>Account connection</summary>
+        <summary>Engine connection</summary>
         <p class="hint">
-          Paste your Supabase session details after signing in on the dashboard.
-          Full OAuth bridge arrives in Phase 4.
+          STASH runs on this computer, so the defaults work. Add a token only if you
+          started the engine with one.
         </p>
         <label>
-          Supabase URL
-          <input id="supabase-url" type="url" placeholder="http://127.0.0.1:54321" />
+          Engine URL
+          <input id="supabase-url" type="url" placeholder="http://127.0.0.1:3031" />
         </label>
         <label>
           User ID
-          <input id="user-id" type="text" placeholder="uuid" />
+          <input id="user-id" type="text" placeholder="local (leave blank)" />
         </label>
         <label>
           Access token
-          <input id="access-token" type="password" placeholder="eyJ..." />
+          <input id="access-token" type="password" placeholder="local (leave blank)" />
         </label>
         <button id="save-auth-button" class="button button-secondary" type="button">
           Save connection

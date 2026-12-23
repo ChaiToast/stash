@@ -1,134 +1,211 @@
 # STASH
 
-Turn your Instagram saves into a searchable personal library.
+Turn Instagram saves into a small library you actually use.
 
-## Quick start (full stack)
+One Node process, one SQLite file, one local AI model. No account, no API key, no per-post cost.
 
-**Prerequisites:** Docker Desktop, Supabase CLI, Node 20+, Chrome
+## Quick start
+
+You need [Node 24+](https://nodejs.org) (for `node:sqlite`), [Ollama](https://ollama.com) and Chrome.
 
 ```bash
+ollama pull qwen3:4b
+git clone https://github.com/ChaiToast/stash.git
 cd stash
+npm start
+```
+
+The library is at <http://127.0.0.1:3031>. The engine has no npm dependencies, so there is no
+install step. Then add the extension:
+
+1. Download `stash-extension.zip` from the [latest release](https://github.com/ChaiToast/stash/releases/latest) and unzip it, or build it (below).
+2. `chrome://extensions` → Developer mode → **Load unpacked** → the unzipped folder.
+3. Open `instagram.com/<you>/saved`, click STASH, press **Start Sync**. Keep the tab in front.
+
+---
+
+## What runs now
+
+```
+Instagram Saved ──► Chrome MV3 extension ─┐
+                                          ├─► POST /api/ingest ─► SQLite (posts)
+Instagram data export ─► Import box ──────┘         │
+                                                    ▼
+                                      background queue, batch of 4
+                                                    │
+                                      Ollama qwen3:4b, JSON schema
+                                                    │
+                                category · confidence · title · summary · tags
+                                                    │
+                     most-saved ── weekly plan ── checklist ── library UI
+```
+
+- **Receiving end:** `POST /api/ingest` returns **202 immediately**; classification continues in
+  the background. The browser never waits for the model.
+- **Classification:** `qwen3:4b` with a *JSON schema* (`format: <schema>`), not bare `"json"`.
+  Qwen3 echoed its prompt under the loose format and returned reasoning under a plain prompt.
+- **Batches:** four posts at a time, captions trimmed to 600 characters. A post missing from the
+  answer is retried alone. If Ollama is down, posts stay queued instead of being marked failed.
+- **Deduplication:** a post is identified by its shortcode, so `/p/abc/`, `/reel/abc/`,
+  `/user/p/abc/` and a trailing slash are one row. A startup pass cleans older duplicates.
+- **Most saved:** SQL over the categories, with share percentages and top account/collection/tags.
+- **Plan:** deterministic SQL. It picks the top three categories and the newest unopened save in
+  each, then writes three actions. Posts the model marked as not actionable, such as jokes,
+  are skipped. The model never chooses a film or book that was never saved.
+- **Checklist:** ticking an action also marks its source post `done`.
+
+---
+
+## Keep it running (macOS, optional)
+
+`npm start` runs the engine in the foreground. To start it at login, create a launchd agent that
+runs `node <path>/apps/engine/server.mjs`, then restart it after an update with:
+
+```bash
+launchctl kickstart -k gui/$(id -u)/<your.agent.label>
+```
+
+Health check:
+
+```bash
+curl -s http://127.0.0.1:3031/api/health
+```
+
+---
+
+## Getting saves in
+
+### No Chrome: import
+
+The engine UI has an **Import saves** panel with two doors:
+
+1. **Instagram export.** Instagram → Settings → Your activity → *Download your information*,
+   select **Saved**, download the JSON, and drop `saved_posts.json` into the file input. The
+   importer walks the file and keeps only Instagram post/reel URLs.
+2. **Paste links.** One URL per line.
+
+```bash
+curl -s -X POST http://127.0.0.1:3031/api/import \
+  -H 'content-type: application/json' \
+  -d '{"urls":["https://www.instagram.com/p/ABC123/"]}'
+```
+
+The account name and save date are kept when the export has them. Exports contain **no captions**,
+so expect many `UNCATEGORIZED` rows on this path. The extension sends captions and is the better
+door when Chrome is available.
+
+### Chrome extension
+
+To build it from source:
+
+```bash
 npm install
-
-# 1. Start Supabase
-npm run db:start
-npm run db:reset
-
-# 2. Configure env
-cp apps/web/.env.example apps/web/.env.local
-cp supabase/.env.example supabase/.env.local
-# Fill NEXT_PUBLIC_SUPABASE_ANON_KEY from `supabase status`
-# Fill ANTHROPIC_API_KEY in supabase/.env.local
-
-# 3. Run services (3 terminals)
-npm run functions:serve          # Edge function on :54321
-npm run dev --workspace=@stash/web   # Dashboard on :3000
-npm run extension:build          # Then load apps/extension/dist in Chrome
+npm run extension:build     # apps/extension/dist, for Load unpacked
+npm run extension:package   # apps/extension/stash-extension.zip, for a release
 ```
 
-**End-to-end test**
+The engine URL defaults to `http://127.0.0.1:3031`; the user ID and token are only needed if you
+set `STASH_TOKEN`. The sync scrolls one screen at a time and keeps posts as they appear. It stops
+after 10 seconds at the bottom with nothing new, or 30 if Instagram is still showing a loader, and
+says so if it had to give up while loading.
 
-1. Open http://127.0.0.1:3000 → sign in (magic link or Google)
-2. Go to **Settings** or **Sync** → **Connect STASH Extension**
-3. Copy extension ID from `chrome://extensions` into `NEXT_PUBLIC_EXTENSION_ID`
-4. Open Instagram Saved → extension popup → **Start Sync**
-5. Return to **Your Library** — classified posts appear by category
+---
 
-## Monorepo
+## API
+
+| Method | Route | Purpose |
+|---|---|---|
+| `POST` | `/api/ingest` | Receive posts, store, queue classification. 202. |
+| `POST` | `/api/import` | Import an Instagram export or a list of URLs. |
+| `GET` | `/api/health` | Engine, model, queue, categories. |
+| `GET` | `/api/stats` | Totals, category shares, top account/collection/tags. |
+| `GET` | `/api/most-saved` | The same breakdown, focused. |
+| `GET` | `/api/posts?category=&q=&status=&limit=&offset=` | Library. |
+| `GET`/`POST` | `/api/posts/:id` | Read, or set `status` to `new|done|archived`. |
+| `GET`/`POST` | `/api/plan` | Read this week's plan, or build it (`{"force":true}` to rebuild). |
+| `GET` | `/api/actions` | Checklist for the current ISO week. |
+| `POST` | `/api/actions/:id/toggle` | Tick / untick. |
+| `POST` | `/api/reclassify` | Requeue rows that failed with an error. |
+| `GET` | `/api/queue` | Queue state and pending count. |
+| `POST` | `/api/queue/run` | Drain the queue synchronously (debug / manual). |
+| `GET` | `/api/runs` | Last 30 ingest / import / plan runs. |
+
+---
+
+## Tested
+
+On an M4 Mac with 16 GB RAM, using made-up captions and a mock Saved page:
+
+- **Sorting:** 21 of 23 labelled posts landed in the right category, at about 3.4 s per post.
+  Posts that fit no category (job listings, prompts) are often filed under the wrong one.
+- **Sync:** 120 of 120 posts collected on a normal page, with a 4 s stall, with a 12 s stall behind
+  a loader, on a page that unloads old posts, and when Saved is opened from inside Instagram.
+- **Import:** `npm test` covers both Instagram export formats.
+
+It has not yet been measured on a large real library.
+
+---
+
+## Security
+
+- The engine listens on loopback only and refuses API calls from other websites.
+- The extension accepts no messages from web pages.
+
+---
+
+## Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `3031` | HTTP port. |
+| `HOST` | `127.0.0.1` | Loopback only. Use `0.0.0.0` + `STASH_TOKEN` if a phone must post. |
+| `STASH_TOKEN` | empty | If set, every `/api/*` request needs `Authorization: Bearer <token>`. |
+| `STASH_MODEL` | `qwen3:4b` | Ollama model used for classification. |
+| `OLLAMA_HOST` | `http://127.0.0.1:11434` | Ollama endpoint. |
+| `STASH_BATCH` | `4` | Posts per model call. Higher is not faster and risks cut-off answers. |
+| `STASH_DATA` | `apps/engine/data` | SQLite directory. |
+
+---
+
+## Troubleshooting
+
+**`engine offline` in the UI.** The engine is not running. Start it with `npm start`.
+
+**Rows stay `PENDING`.** `curl -s http://127.0.0.1:3031/api/queue`. If `lastError` mentions
+Ollama, check `ollama list`, then press **Run classification now**. Posts that failed on their own
+are marked `UNCATEGORIZED` with the error; **Reclassify** puts them back.
+
+**Everything is `UNCATEGORIZED`.** The saves have no caption (common with imports) or the model
+returned confidence below **0.6**. The category is deliberately not guessed.
+
+**Duplicate rows.** Restart the engine; `dedupeByShortcode()` runs at startup and merges by
+shortcode, moving checklist references to the surviving row.
+
+**Port already in use.** `lsof -nP -iTCP:3031 -sTCP:LISTEN`.
+
+---
+
+## Legacy stack (not running)
+
+`apps/web` (Next.js), `supabase/` (Edge Function + Anthropic) and the original quick start are
+kept for reference. They require Docker, the Supabase CLI and an Anthropic key, and are **not**
+part of the working path. Do not start them to debug the current engine. The old
+dashboard's one-click "Connect extension" button no longer works; the extension now ignores messages
+from web pages.
+
+## File map
 
 ```
-stash/
-├── apps/
-│   ├── web/          # Next.js 15 dashboard
-│   └── extension/    # Chrome MV3 scraper + uploader
-├── packages/
-│   ├── types/        # Shared types
-│   ├── database/     # Supabase helpers + generated types
-│   └── prompts/      # Claude classification prompts
-└── supabase/
-    ├── migrations/
-    └── functions/classify-posts/
-```
-
-## Build status
-
-| Phase | Status |
-|-------|--------|
-| 1 — Database Foundation | ✅ |
-| 2 — Chrome Extension | ✅ |
-| 3 — AI Classification Engine | ✅ |
-| 4 — Web Dashboard | ✅ |
-| 5 — UX Psychology Layer | ✅ |
-| 6 — Search | ✅ |
-| 7 — Monetization | ✅ |
-
-## Web dashboard
-
-| Route | Purpose |
-|-------|---------|
-| `/` | Landing page |
-| `/login` | Google + magic link auth |
-| `/dashboard` | Your Library — 9 category cards |
-| `/dashboard/category/[slug]` | Category vault with filters + search |
-| `/dashboard/post/[id]` | Category-specific detail + notes |
-| `/sync` | Sync instructions + extension connect |
-| `/dashboard/search` | Global search |
-| `/dashboard/analytics` | Streak, completion, weekly wins |
-| `/dashboard/export` | CSV / JSON export (paid plans) |
-| `/dashboard/collections` | Public share collections |
-| `/dashboard/settings` | Plan upgrades + extension connect |
-| `/u/[username]/[slug]` | Public collection page |
-
-## UX psychology (Phase 5)
-
-- **Zeigarnik:** unsorted saves banner on dashboard
-- **Streaks:** updated when marking posts done
-- **Progress:** per-category completion bars
-- **Ownership language:** “Your Library”, “Your Recipe Vault”, etc.
-- **Gem Save ✨:** high-confidence posts (≥92%) glow on cards
-
-## Monetization (Phase 7)
-
-| Plan | Limits |
-|------|--------|
-| Free | 300 posts, 5 categories, no exports |
-| Lifetime Solo | Unlimited imports, exports, collections |
-| Pro | Everything + API access (placeholder) |
-
-Upgrade instantly in **Settings** (demo mode — wire Stripe for production).
-Free post limit enforced in `classify-posts` Edge Function.
-
-## Extension
-
-```bash
-npm run extension:build
-npm run extension:dev   # watch mode
-```
-
-Load unpacked: `apps/extension/dist`
-
-## Commands
-
-```bash
-npm run dev --workspace=@stash/web
-npm run build --workspace=@stash/web
-npm run extension:build
-npm run functions:serve
-npm run db:reset
-npm run db:types
-```
-
-## Environment variables
-
-**apps/web/.env.local**
-```
-NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000
-NEXT_PUBLIC_EXTENSION_ID=
-```
-
-**supabase/.env.local**
-```
-ANTHROPIC_API_KEY=
+apps/engine/
+  server.mjs          HTTP API + static UI
+  lib/db.mjs          node:sqlite schema, ingest, dedupe, queue rows
+  lib/classify.mjs    Ollama client, JSON schema, confidence floor, queue
+  lib/import.mjs      Instagram export and link reader
+  lib/insights.mjs    stats, most-saved, plan, actions
+  public/             library UI (no framework, no build)
+  data/stash.db       your library (WAL)
+apps/extension/
+  src/background.ts   scraper → /api/ingest (local mode + legacy Supabase mode)
+  src/popup.ts        URL-only local connect
+  dist/               load-unpacked build
 ```

@@ -1,19 +1,10 @@
-# STASH — Publish & Launch Guide
+# Releasing STASH
 
-See also: **`/Users/sarvik/Desktop/STASH-PUBLISH-GUIDE.md`** (same content, saved on your Desktop)
+The landing page (`docs/`) links to the `stash-extension.zip` asset on the latest GitHub release,
+so publish the code and the release together.
 
-Everything you need to go live on free tiers and start using STASH yourself.
-
----
-
-## Quick checklist
-
-- [ ] Create Supabase + Vercel + Anthropic accounts
-- [ ] `supabase link` → `supabase db push` → `supabase secrets set ANTHROPIC_API_KEY=...`
-- [ ] `supabase functions deploy classify-posts`
-- [ ] Deploy `apps/web` to Vercel (set root directory to `apps/web`)
-- [ ] Set env vars on Vercel (see guide)
-- [ ] Load extension from `apps/extension/dist`, copy Extension ID to Vercel
-- [ ] Connect extension from dashboard → sync Instagram Saved
-
-Full step-by-step: open **`STASH-PUBLISH-GUIDE.md`** on your Desktop.
+1. Bump `version` in `apps/extension/manifest.json` and `apps/extension/package.json`.
+2. `npm test && npm run extension:package`
+3. Load `apps/extension/dist` in Chrome and sync a real Saved page.
+4. Merge to `main` and push. GitHub Pages updates from `docs/`.
+5. `gh release create v<version> apps/extension/stash-extension.zip --title "STASH v<version>"`

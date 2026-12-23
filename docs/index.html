@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>STASH — Turn your Instagram saves into a searchable library</title>
-  <meta name="description" content="STASH is a Chrome extension that turns your Instagram saved posts into a searchable, AI-organized personal library." />
+  <title>STASH: find the things you saved on Instagram</title>
+  <meta name="description" content="STASH sorts your Instagram saves into a searchable library, using an AI model that runs on your own computer." />
   <style>
     :root {
       --bg: #0b0b10;
@@ -108,11 +108,11 @@
 <body>
   <nav>
     <div class="container">
-      <div class="logo">ST<span>ASH</span> ✨</div>
+      <div class="logo">ST<span>ASH</span></div>
       <div class="links">
         <a href="#features">Features</a>
-        <a href="#install">Install</a>
-        <a href="#requirements">Requirements</a>
+        <a href="#requirements">Before you start</a>
+        <a href="#install">Set it up</a>
         <a href="https://github.com/chaitoast/stash" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
@@ -120,58 +120,62 @@
 
   <header class="hero">
     <div class="container">
-      <span class="badge">Open source · Chrome Extension (MV3)</span>
-      <h1>Turn your Instagram saves into a<br /><span class="grad">searchable personal library</span></h1>
+      <span class="badge">Open source · Runs on your own computer</span>
+      <h1>You saved it for a reason.<br /><span class="grad">Now you can find it.</span></h1>
       <p class="sub">
-        You save posts. You never find them again. STASH syncs your Instagram saved posts to your
-        own dashboard, classifies them with AI into 9 categories, and makes every recipe, workout,
-        and idea searchable in seconds.
+        Picture a Tuesday night, paneer in the fridge, and a recipe you know you saved back in
+        March. It's in there somewhere, under four hundred other posts. STASH gathers your
+        Instagram saves, sorts them into recipes, workouts, books, places and more, and gives you
+        one search box for all of it.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip" download>
-          ⬇ Download STASH Extension
-        </a>
-        <a class="btn btn-secondary" href="https://github.com/chaitoast/stash" target="_blank" rel="noopener">
-          ⭐ View on GitHub
-        </a>
+        <a class="btn btn-primary" href="#install">Set it up</a>
+        <a class="btn btn-secondary" href="https://github.com/chaitoast/stash" target="_blank" rel="noopener">View on GitHub</a>
       </div>
     </div>
   </header>
 
   <section id="features">
     <div class="container">
-      <h2>What STASH does</h2>
-      <p class="section-sub">One click sync. AI does the filing. You do the finding.</p>
+      <h2>What STASH does with your saves</h2>
+      <p class="section-sub">You did the hard part when you noticed something worth keeping.</p>
       <div class="grid">
         <div class="card">
-          <div class="emoji">📥</div>
-          <h3>One-click sync</h3>
-          <p>Gathers every post from your Instagram Saved folder straight out of Chrome — no manual copying.</p>
+          <h3>Collects them</h3>
+          <p>Open your Saved page, press Start Sync, and leave the tab in front while STASH scrolls to the end. If you'd rather not use Chrome, import the data file Instagram gives you.</p>
         </div>
         <div class="card">
-          <div class="emoji">🤖</div>
-          <h3>AI classification</h3>
-          <p>Each save is automatically sorted into 9 categories: recipes, workouts, home, style, gifts, and more.</p>
+          <h3>Sorts them</h3>
+          <p>A small AI model on your computer reads each caption, files the post under one of nine categories, and writes a title and a one-line summary. Allow about three seconds a save. It gets some wrong, and posts without a caption mostly stay unsorted.</p>
         </div>
         <div class="card">
-          <div class="emoji">🔍</div>
-          <h3>Searchable library</h3>
-          <p>Your Library dashboard with per-category vaults, filters, and global search across everything you've saved.</p>
+          <h3>Finds them</h3>
+          <p>Search titles, captions, tags and accounts, or open a category and browse. Every card links back to the original post.</p>
         </div>
         <div class="card">
-          <div class="emoji">🔥</div>
-          <h3>Streaks & progress</h3>
-          <p>Mark posts as done, build streaks, watch completion bars fill up. Actually use what you save.</p>
+          <h3>Gets you using them</h3>
+          <p>Each week STASH picks three saves from the categories you save most: a recipe to cook, say, or a workout to try. Tick one off and it's marked done in your library.</p>
         </div>
         <div class="card">
-          <div class="emoji">🌙</div>
-          <h3>Private by design</h3>
-          <p>Runs on your own Supabase project. Your saves, your database, your keys.</p>
+          <h3>Keeps them yours</h3>
+          <p>Your library is one file on your computer. There is no account and no API key, and your saves are never sent to an AI company.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <div class="container">
+      <h2>Before you start</h2>
+      <p class="section-sub">STASH has two parts: a small program that keeps your library, and a Chrome extension that fills it.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>What you need</h3>
+          <p><a href="https://nodejs.org" target="_blank" rel="noopener">Node 24 or newer</a>, <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>, Google Chrome, and about 3 GB of space for the AI model.</p>
         </div>
         <div class="card">
-          <div class="emoji">📤</div>
-          <h3>Export & share</h3>
-          <p>Export to CSV/JSON and publish public collections you can share with a link.</p>
+          <h3>What it has been tested on</h3>
+          <p>A Mac with an M4 chip and 16 GB of memory. An older computer will sort more slowly.</p>
         </div>
       </div>
     </div>
@@ -179,73 +183,41 @@
 
   <section id="install">
     <div class="container">
-      <h2>Install in 4 steps</h2>
-      <p class="section-sub">The extension is not on the Chrome Web Store yet, so Chrome installs it in developer mode. Takes under a minute.</p>
+      <h2>Set it up</h2>
+      <p class="section-sub">You'll paste a few lines into a terminal once. After that, it's a button.</p>
       <ol class="steps">
         <li>
-          <strong>Download the extension</strong>
-          <p>Grab <a href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip" download><code>stash-extension.zip</code></a> from the latest GitHub Release, then unzip it.</p>
+          <strong>Get the AI model</strong>
+          <p>With Ollama installed, run <code>ollama pull qwen3:4b</code>.</p>
         </li>
         <li>
-          <strong>Open the Chrome extensions page</strong>
-          <p>Visit <code>chrome://extensions</code> and turn on <strong>Developer mode</strong> (top-right toggle).</p>
+          <strong>Start STASH</strong>
+          <p>Run <code>git clone https://github.com/chaitoast/stash.git</code>, then <code>cd stash</code>, then <code>npm start</code>. Leave that window open. Your library is at <code>http://127.0.0.1:3031</code>.</p>
         </li>
         <li>
-          <strong>Load STASH</strong>
-          <p>Click <strong>Load unpacked</strong> and select the unzipped folder — the one containing <code>manifest.json</code>. The STASH icon appears in your toolbar.</p>
+          <strong>Add the extension</strong>
+          <p>Download <a href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip" download><code>stash-extension.zip</code></a> and unzip it. In Chrome, open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked, and choose the unzipped folder.</p>
         </li>
         <li>
-          <strong>Start your first sync</strong>
-          <p>Open your Instagram <em>Saved</em> page in Chrome, click the STASH icon, and hit <strong>Start Sync</strong>. Posts upload and appear in your library, sorted by category.</p>
+          <strong>Sync your saves</strong>
+          <p>Open your Saved page on instagram.com, click the STASH icon, and press Start Sync. Your posts appear in the library first, and the sorting catches up behind them.</p>
         </li>
       </ol>
       <div class="note">
-        💡 If Chrome asks you to re-enable the extension after an update, just repeat steps 2–3 with the new folder — your data lives in your dashboard, not the extension.
-      </div>
-    </div>
-  </section>
-
-  <section id="requirements">
-    <div class="container">
-      <h2>Before your first sync</h2>
-      <p class="section-sub">The extension needs a STASH dashboard to sync into. Options:</p>
-      <div class="grid">
-        <div class="card">
-          <div class="emoji">🚀</div>
-          <h3>Use the hosted dashboard</h3>
-          <p>If the author shared a dashboard URL with you, connect the extension from <strong>Settings → Connect STASH Extension</strong> and start syncing.</p>
-        </div>
-        <div class="card">
-          <div class="emoji">🛠</div>
-          <h3>Self-host (free tiers)</h3>
-          <p>Clone the repo and run your own backend on Supabase's free tier + your Anthropic API key. Full setup guide is in the <a href="https://github.com/chaitoast/stash#readme" target="_blank" rel="noopener">repo README</a>.</p>
-        </div>
-      </div>
-      <pre># Self-host quick start
-git clone https://github.com/chaitoast/stash.git
-cd stash && npm install
-npm run db:start && npm run db:reset
-npm run dev --workspace=@stash/web</pre>
-    </div>
-  </section>
-
-  <section style="padding-bottom: 96px;">
-    <div class="container" style="text-align:center;">
-      <h2>Ready to rescue your saves?</h2>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip" download>
-          ⬇ Download STASH Extension
-        </a>
+        STASH isn't in the Chrome Web Store yet, which is why Chrome asks for Developer mode.
+        It reads your Saved page the way you would, by scrolling, so a change on Instagram's side
+        can break it. If that happens, please
+        <a href="https://github.com/chaitoast/stash/issues" target="_blank" rel="noopener">tell us</a>.
       </div>
     </div>
   </section>
 
   <footer>
     <div class="container">
-      STASH — Instagram saves → searchable library ·
+      STASH ·
       <a href="https://github.com/chaitoast/stash" target="_blank" rel="noopener">GitHub</a> ·
       <a href="https://github.com/chaitoast/stash/issues" target="_blank" rel="noopener">Report an issue</a>
-      <br /><br />Built with Chrome MV3 · Supabase · Claude
+      <br /><br />Built with Node, SQLite and Ollama
     </div>
   </footer>
 </body>

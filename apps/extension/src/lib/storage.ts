@@ -13,7 +13,7 @@ export async function patchStorage(
   patch: Partial<ExtensionStorage>,
 ): Promise<ExtensionStorage> {
   const current = await getStorage();
-  const next = { ...current, ...patch };
+  const next = { ...current, ...patch, updatedAt: Date.now() };
   await chrome.storage.local.set(next);
   return next;
 }

@@ -1,5 +1,6 @@
 import {
   DEFAULT_SUPABASE_URL,
+  STALE_SYNC_MS,
   type ExtensionStorage,
   type Message,
   type SyncStatus,
@@ -108,9 +109,9 @@ function renderState(state: ExtensionStorage): void {
 
   syncMessageEl.textContent =
     state.syncStatus === "complete"
-      ? `${state.lastSyncCount} posts synced to your library.`
+      ? `${state.lastSyncCount} posts sent to your library.`
       : state.syncStatus === "scraping"
-        ? "Scrolling Instagram Saved to load every post..."
+        ? "Scrolling Instagram Saved. Keep this tab open and in front."
         : state.syncStatus === "uploading"
           ? "Sending posts to STASH in batches..."
           : state.syncStatus === "classifying"
@@ -127,9 +128,9 @@ function renderState(state: ExtensionStorage): void {
 
   lastSyncEl.textContent = formatLastSync(state.lastSyncDate);
 
-  const busy = ["scraping", "uploading", "classifying"].includes(
-    state.syncStatus,
-  );
+  const busy =
+    ["scraping", "uploading", "classifying"].includes(state.syncStatus) &&
+    Date.now() - state.updatedAt < STALE_SYNC_MS;
   syncButton.disabled = busy;
   syncButton.textContent = busy ? "Syncing..." : "Start Sync";
 
@@ -178,8 +179,9 @@ syncButton.addEventListener("click", async () => {
   syncButton.disabled = true;
 
   try {
-    const response = await chrome.tabs.sendMessage(tab.id, {
-      type: "START_SCRAPE",
+    const response = await chrome.runtime.sendMessage({
+      type: "START_SYNC",
+      tabId: tab.id,
     } satisfies Message);
 
     if (!response?.ok) {
@@ -203,11 +205,12 @@ dashboardButton.addEventListener("click", async () => {
 
 saveAuthButton.addEventListener("click", async () => {
   const supabaseUrl = supabaseUrlInput.value.trim() || DEFAULT_SUPABASE_URL;
-  const userId = userIdInput.value.trim();
-  const supabaseAccessToken = accessTokenInput.value.trim();
+  const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(supabaseUrl);
+  const userId = userIdInput.value.trim() || (local ? "local" : "");
+  const supabaseAccessToken = accessTokenInput.value.trim() || (local ? "local" : "");
 
-  if (!userId || !supabaseAccessToken) {
-    syncErrorEl.textContent = "User ID and access token are required.";
+  if (!local && (!userId || !supabaseAccessToken)) {
+    syncErrorEl.textContent = "User ID and access token are required for a hosted engine.";
     syncErrorEl.classList.remove("hidden");
     return;
   }

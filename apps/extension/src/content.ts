@@ -1,17 +1,13 @@
 import type { ScrapedPost } from "@stash/types";
 import {
-  BATCH_SIZE,
-  DEFAULT_SUPABASE_URL,
-  MAX_UNCHANGED_SCROLLS,
+  END_WAIT_MS,
+  LOADING_WAIT_MS,
   SCROLL_DELAY_MS,
   SCROLL_JITTER_MS,
   type Message,
 } from "./lib/constants";
 import {
-  dedupePosts,
-  getStorage,
   normalizePostUrl,
-  patchStorage,
   setSyncStatus,
   sleep,
 } from "./lib/storage";
@@ -37,40 +33,58 @@ function getCollectionName(): string | null {
   return null;
 }
 
-function countPostLinks(): number {
-  return document.querySelectorAll(
-    'a[href*="/p/"], a[href*="/reel/"]',
-  ).length;
+function isLoading(): boolean {
+  return Boolean(
+    document.querySelector(
+      'main [role="progressbar"], main [data-visualcompletion="loading-state"]',
+    ),
+  );
 }
 
-async function scrollUntilComplete(
+/**
+ * Walks down the page one screen at a time, keeping posts as they appear. Reading only
+ * at the end would lose anything the page had already unloaded from the top.
+ */
+async function collectWhileScrolling(
   onProgress: (found: number, scrolls: number) => void,
-): Promise<void> {
-  let unchangedScrolls = 0;
-  let lastCount = countPostLinks();
+): Promise<{ posts: ScrapedPost[]; stillLoading: boolean }> {
+  const found = new Map<string, ScrapedPost>();
   let scrolls = 0;
+  let lastHeight = 0;
+  let lastNewAt = Date.now();
+  let lastReportAt = 0;
 
-  onProgress(lastCount, scrolls);
+  window.scrollTo({ top: 0, behavior: "instant" });
 
-  while (unchangedScrolls < MAX_UNCHANGED_SCROLLS) {
-    window.scrollTo({
-      top: document.documentElement.scrollHeight,
-      behavior: "smooth",
-    });
-
-    const jitter = Math.floor(Math.random() * SCROLL_JITTER_MS);
-    await sleep(SCROLL_DELAY_MS + jitter);
-    scrolls += 1;
-
-    const currentCount = countPostLinks();
-    onProgress(currentCount, scrolls);
-
-    if (currentCount === lastCount) {
-      unchangedScrolls += 1;
-    } else {
-      unchangedScrolls = 0;
-      lastCount = currentCount;
+  for (;;) {
+    const before = found.size;
+    for (const post of extractPosts()) {
+      if (!found.has(post.post_url)) {
+        found.set(post.post_url, post);
+      }
     }
+
+    const height = document.documentElement.scrollHeight;
+    const atBottom = window.scrollY + window.innerHeight >= height - 4;
+    if (found.size > before || height !== lastHeight || !atBottom) {
+      lastNewAt = Date.now();
+    }
+    lastHeight = height;
+
+    // Report regularly even when nothing is new: it also keeps the worker awake.
+    if (found.size > before || Date.now() - lastReportAt > 2000) {
+      onProgress(found.size, scrolls);
+      lastReportAt = Date.now();
+    }
+
+    const loading = isLoading();
+    if (Date.now() - lastNewAt > (loading ? LOADING_WAIT_MS : END_WAIT_MS)) {
+      return { posts: [...found.values()], stillLoading: loading };
+    }
+
+    window.scrollBy({ top: window.innerHeight * 0.8, behavior: "instant" });
+    scrolls += 1;
+    await sleep(SCROLL_DELAY_MS + Math.floor(Math.random() * SCROLL_JITTER_MS));
   }
 }
 
@@ -145,7 +159,7 @@ function extractPosts(): ScrapedPost[] {
     });
   }
 
-  return dedupePosts(posts);
+  return posts;
 }
 
 async function runScrape(): Promise<ScrapedPost[]> {
@@ -155,7 +169,7 @@ async function runScrape(): Promise<ScrapedPost[]> {
 
   await chrome.runtime.sendMessage({ type: "SYNC_STARTED" });
 
-  await scrollUntilComplete((found, scrolls) => {
+  const { posts, stillLoading } = await collectWhileScrolling((found, scrolls) => {
     void chrome.runtime.sendMessage({
       type: "SCRAPE_PROGRESS",
       found,
@@ -163,11 +177,10 @@ async function runScrape(): Promise<ScrapedPost[]> {
     });
   });
 
-  const posts = extractPosts();
-
   await chrome.runtime.sendMessage({
     type: "POSTS_SCRAPED",
     posts,
+    stillLoading,
   });
 
   return posts;

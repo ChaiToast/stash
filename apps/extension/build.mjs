@@ -42,7 +42,7 @@ const buildOptions = {
   outdir: distDir,
   format: "esm",
   target: "chrome120",
-  sourcemap: true,
+  sourcemap: watch,
   logLevel: "info",
   define,
 };
