@@ -7,7 +7,7 @@
 <meta name="description" content="Save in Instagram or X on your phone and find it on your laptop. Then put your whole library on the phone too. Every step has a short film.">
 <meta name="theme-color" content="#f78fb3">
 <meta property="og:title" content="How to use STASH on your phone">
-<meta property="og:description" content="Six small steps, each with a short film.">
+<meta property="og:description" content="Small steps, each with a short film. The home screen icon and the iPhone shortcut are in there too.">
 <meta property="og:image" content="https://chaitoast.github.io/stash/card.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
@@ -91,6 +91,10 @@ footer small { margin-top: 60px; font-size: 1rem; display: grid; gap: 10px; }
 .whole .say h3::before { color: var(--ink); }
 .whole h2 { margin-bottom: 22px; }
 .first { display: grid; gap: 18px; justify-items: start; margin-bottom: clamp(44px, 7vh, 72px); }
+.menu { background: #8fd0c4; }
+.menu ol { counter-reset: step 7; }
+.menu li { border-color: var(--ink); }
+.menu .say h3::before { color: var(--ink); }
 .help .note { margin-top: 44px; }
 @media (max-width: 860px) { .top { grid-template-columns: minmax(0, 1fr); } .steps li { grid-template-columns: minmax(0, 1fr); } .steps video { max-width: none; justify-self: stretch; } .film { justify-self: start; } }
 </style>
@@ -103,10 +107,10 @@ footer small { margin-top: 60px; font-size: 1rem; display: grid; gap: 10px; }
     <div>
       <h1>How to use STASH on your phone.</h1>
       <p class="lead">You're on the sofa and a recipe goes by. Save it in Instagram, or bookmark it in X, and STASH will have it on your laptop. There's nothing to install on the phone.</p>
-      <p class="lead">Want to look things up from the phone as well? Steps 4 to 6 show you how.</p>
+      <p class="lead">You can also <a href="#library">look things up from the phone</a>, <a href="#home">put STASH on your home screen</a>, or <a href="#shortcut">add it to your iPhone's Share menu</a>.</p>
       <div class="acts"><a class="btn red" href="#save">Show me how</a><a class="btn line" href="install.html">I don't have STASH yet</a></div>
     </div>
-    <div class="film"><video id="whole-film" src="how/phone.mp4" poster="how/phone.webp" width="1080" height="1350" controls playsinline preload="none" aria-label="The whole tutorial with music, 46 seconds. It shows the six steps on this page, one after the other. The steps are written out below."></video><p>All six steps in 46 seconds, with music.</p></div>
+    <div class="film"><video id="whole-film" src="how/phone.mp4" poster="how/phone.webp" width="1080" height="1350" controls playsinline preload="none" aria-label="The whole tutorial with music, 46 seconds. It shows the first six steps on this page, one after the other. The steps are written out below."></video><p>The first six steps in 46 seconds, with music.</p></div>
   </div>
 
   <section class="steps" id="save">
@@ -127,8 +131,22 @@ footer small { margin-top: 60px; font-size: 1rem; display: grid; gap: 10px; }
     </div>
     <ol>
       <li><div class="say"><h3>Press Connect a phone</h3><p>On your computer, open <strong>127.0.0.1:3031</strong> and choose <strong>Phone and settings</strong>. Press <strong>Turn on phone access</strong>, then <strong>Connect a phone</strong>. A square code appears. It works once, for ten minutes.</p><p>Do this on Wi-Fi you trust, like at home. The connection isn't encrypted there.</p></div><video src="how/phone-4.mp4" poster="how/phone-4.webp" width="720" height="720" controls loop muted playsinline preload="none" aria-label="A film without sound. The settings page of STASH on a computer. Someone presses Turn on phone access, then Connect a phone, and a square code appears."></video></li>
-      <li><div class="say"><h3>Point your phone's camera at it</h3><p>Your phone has to be on the same Wi-Fi as the computer. Open the camera, hold it over the code, and tap the link that shows up.</p><p>When the library opens, add that page to your home screen so you can get back to it.</p></div><video src="how/phone-5.mp4" poster="how/phone-5.webp" width="720" height="720" controls loop muted playsinline preload="none" aria-label="A film without sound. A drawn phone points its camera at the square code. A thumb taps the link, and STASH opens on the phone."></video></li>
+      <li><div class="say"><h3>Point your phone's camera at it</h3><p>Your phone has to be on the same Wi-Fi as the computer. Open the camera, hold it over the code, and tap the link that shows up.</p></div><video src="how/phone-5.mp4" poster="how/phone-5.webp" width="720" height="720" controls loop muted playsinline preload="none" aria-label="A film without sound. A drawn phone points its camera at the square code. A thumb taps the link, and STASH opens on the phone."></video></li>
       <li><div class="say"><h3>Search it, cook it, tick it off</h3><p>Your library is on your phone now. Type a word and tap a save to open it. Once you've cooked it, read it or tried it, tap <strong>I used this</strong>.</p></div><video src="how/phone-6.mp4" poster="how/phone-6.webp" width="720" height="720" controls loop muted playsinline preload="none" aria-label="A film without sound. STASH on a phone. Someone types paneer, opens a pizza recipe and taps I used this."></video></li>
+      <li id="home"><div class="say"><h3>Put STASH on your home screen</h3><p>With your library open in Safari, tap the three dots, then <strong>Share</strong>. If you see the Share button already, tap that. Scroll down to <strong>Add to Home Screen</strong>, leave <strong>Open as Web App</strong> on, and tap <strong>Add</strong>.</p><p>On Android, open it in Chrome, tap the three dots, then <strong>Install and create shortcut</strong>. Older versions call it Add to Home screen.</p><p>If the new icon asks for a code, press Connect a phone on your computer again and type the one it shows.</p></div><video src="how/phone-7.mp4" poster="how/phone-7.webp" width="720" height="720" controls loop muted playsinline preload="none" aria-label="A film without sound. A drawn iPhone with the STASH library open. A thumb taps the three dots, Share, Add to Home Screen and Add, and a STASH icon appears on the home screen."></video></li>
+    </ol>
+  </section>
+
+  <section class="steps menu" id="shortcut">
+    <div class="first">
+      <h2>Add STASH to your iPhone's Share menu.</h2>
+      <p>Plenty of good things aren't on Instagram or X. With this shortcut you can send STASH an article, a recipe page or any other link, straight from the Share menu.</p>
+      <p>You need an iPhone, a Mac and <a href="https://github.com/ChaiToast/stash#quick-start">the STASH from GitHub</a>. It works when you're out, too. The link waits in your own iCloud Drive until your Mac is awake.</p>
+      <p>I've tested the Mac's side of this. I haven't tried it on a real iPhone yet, so please <a href="https://github.com/ChaiToast/stash/issues">tell me</a> if a step looks different on yours.</p>
+    </div>
+    <ol>
+      <li><div class="say"><h3>Add the shortcut on your Mac</h3><p>Open <strong>127.0.0.1:3031</strong> and choose <strong>Phone and settings</strong>. Press <strong>Get the shortcut</strong>, open the file it downloads, and press <strong>Add Shortcut</strong>. Then go back to STASH and press <strong>Turn on iPhone saves</strong>.</p><p>iCloud sends the shortcut to your iPhone. Both have to use the same Apple Account, with <strong>iCloud Sync</strong> turned on in the Shortcuts settings.</p></div><video src="how/phone-8.mp4" poster="how/phone-8.webp" width="720" height="720" controls loop muted playsinline preload="none" aria-label="A film without sound. The settings page of STASH on a Mac. Someone presses Get the shortcut, then Add Shortcut in a drawn window, then Turn on iPhone saves."></video></li>
+      <li><div class="say"><h3>Tap Share, then Save to STASH</h3><p>Open something you want to keep on your iPhone. Tap <strong>Share</strong>, scroll down and tap <strong>Save to STASH</strong>. The first time, your iPhone asks if that's all right. Tap Allow.</p><p>It says Saved. Once your Mac is awake and iCloud has caught up, the link is in your library.</p></div><video src="how/phone-9.mp4" poster="how/phone-9.webp" width="720" height="720" controls loop muted playsinline preload="none" aria-label="A film without sound. A drawn iPhone with a Wikipedia page about paneer. A thumb taps the three dots, Share and Save to STASH. The phone says Saved, and the page is at the top of the STASH library."></video></li>
     </ol>
   </section>
 
@@ -138,10 +156,10 @@ footer small { margin-top: 60px; font-size: 1rem; display: grid; gap: 10px; }
       <dt>My new save isn't on the laptop</dt><dd>Check that Chrome is open and that you're signed in to Instagram or X there, with the same account as on your phone. Then press Check now.</dd>
       <dt>The link won't open on my phone</dt><dd>The phone and the computer have to be on the same Wi-Fi, and the computer has to be awake. If the ten minutes are up, press Connect a phone again for a new code.</dd>
       <dt>Can I use it away from home?</dt><dd>Saving works anywhere. To open the library on your phone when you're out, you need Tailscale, a free private network for your own devices. I haven't tested that route myself yet. The steps are in <a href="https://github.com/ChaiToast/stash#on-your-phone">the setup guide</a>.</dd>
-      <dt>Can I send things to STASH from the share menu?</dt><dd>There's an iPhone shortcut for it if you have a Mac and iCloud Drive. It's new, and I haven't tested it on a real iPhone. <a href="https://github.com/ChaiToast/stash/issues">Tell me</a> if it gives you trouble.</dd>
+      <dt>Save to STASH isn't in my Share menu</dt><dd>Open the Shortcuts app on your iPhone and look for it there. If it's missing, check iCloud Sync on both the Mac and the iPhone. If it's there, scroll to the bottom of the Share menu, tap Edit Actions, and turn it on.</dd>
       <dt>Is there a STASH app?</dt><dd>No. On a phone, STASH is a web page that comes from your own computer.</dd>
     </dl>
-    <p class="note">The STASH screens in these films are real. The Instagram posts are my own saves, and the seven X posts are public ones I picked for the film. They all belong to the people who made them. I drew the phone, the two apps and the camera, so yours will look a little different.</p>
+    <p class="note">The STASH screens in these films are real. The Instagram posts are my own saves, and the seven X posts are public ones I picked for the film. They all belong to the people who made them. I drew the phones, the apps, the camera, the iPhone menus and the Shortcuts window, so yours will look a little different.</p>
   </section>
 </main>
 <footer>
