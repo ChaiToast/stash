@@ -1,9 +1,10 @@
 import { KINDS } from "../../engine/public/labels.js";
 import { shelf, toast } from "../../engine/public/shelf.js";
 import { siteOf } from "../../engine/lib/url.mjs";
-import { copyCard, drawCard, saveCard } from "./lib/card";
+import { COLOURS, copyCard, drawCard, HOME, saveCard, type Colour } from "./lib/card";
 import { fromCsv } from "./lib/copy";
 import type { Kind } from "./lib/rules";
+import { getStorage, patchStorage } from "./lib/storage";
 import { asCsv, bringBack, change, library, tally, type Save, type View } from "./lib/shelf";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -76,13 +77,35 @@ const PRIVATE_FIRST: Kind[] = ["JOB", "LIFE_ADVICE"];
 const hidden = new Set<Kind>(PRIVATE_FIRST);
 
 async function showCard(): Promise<void> {
-  const numbers = await tally();
+  const [numbers, { cardColour }] = await Promise.all([tally(), getStorage()]);
+  const colour = cardColour && cardColour in COLOURS ? (cardColour as Colour) : "red";
+  $("card-colours").hidden = !cardColour;
   const kinds = numbers.kinds.filter((one) => one.kind !== "UNCATEGORIZED");
   await drawCard($<HTMLCanvasElement>("card"), {
     total: numbers.total,
     used: numbers.used,
     kinds: kinds.filter((one) => !hidden.has(one.kind)).slice(0, 8),
-  });
+  }, colour);
+  $("card-swatches").replaceChildren(
+    ...(Object.keys(COLOURS) as Colour[]).map((id) => {
+      const { name, ground, line } = COLOURS[id];
+      const row = document.createElement("label");
+      const dot = document.createElement("input");
+      dot.type = "radio";
+      dot.name = "card-colour";
+      dot.value = id;
+      dot.checked = id === colour;
+      dot.style.setProperty("--swatch", ground);
+      dot.style.setProperty("--swatch-line", line);
+      dot.addEventListener("change", async () => {
+        await patchStorage({ cardColour: id });
+        await showCard();
+        $("card-swatches").querySelector<HTMLInputElement>(`[value="${id}"]`)?.focus();
+      });
+      row.append(dot, name);
+      return row;
+    }),
+  );
   $("card-kinds").replaceChildren(
     ...kinds.map(({ kind }) => {
       const row = document.createElement("label");
@@ -101,17 +124,42 @@ async function showCard(): Promise<void> {
   );
 }
 
+/**
+ * The first card brings the other colours with it. It does not ask whether the card was posted: Instagram and X
+ * do not allow giving people something for a post, and STASH could not know.
+ */
+async function made(what: string): Promise<void> {
+  const first = !(await getStorage()).cardColour;
+  if (first) await patchStorage({ cardColour: "red" });
+  await showCard();
+  $("card-done").textContent = first ? `${what} Thank you for making one. Here are three more colours for it.` : what;
+}
+
 $("share").addEventListener("click", async () => {
+  $("card-done").textContent = "";
   await showCard();
   $<HTMLDialogElement>("card-ask").showModal();
 });
 $("card-close").addEventListener("click", () => $<HTMLDialogElement>("card-ask").close());
+const card = () => $<HTMLCanvasElement>("card");
+const savePicture = async () => download(await saveCard(card()), "what-i-saved.png");
+const copyPicture = () => copyCard(card()).then(() => true, () => false);
+
 $("card-save").addEventListener("click", async () => {
-  download(await saveCard($<HTMLCanvasElement>("card")), "what-i-saved.png");
+  await savePicture();
+  await made("Saved in your Downloads. For Instagram, send it to your phone and add it to your story.");
 });
 $("card-copy").addEventListener("click", async () => {
-  const copied = await copyCard($<HTMLCanvasElement>("card")).then(() => true, () => false);
-  $("card-done").textContent = copied ? "Copied. Paste it into a post." : "Chrome didn't allow copying. Save the picture instead.";
+  if (await copyPicture()) await made("Copied. Paste it into a post.");
+  else $("card-done").textContent = "Chrome didn't allow copying. Save the picture instead.";
+});
+$("card-x").addEventListener("click", async () => {
+  // X takes no picture from a link, so the picture travels by the clipboard, or by a file if that is not allowed.
+  const copied = await copyPicture();
+  if (!copied) await savePicture();
+  await made(copied ? "The picture is copied. Paste it into the post on X." : "The picture is in your Downloads. Add it to the post on X.");
+  const text = "I counted everything I've saved. What did you save?";
+  await chrome.tabs.create({ url: `https://x.com/intent/post?${new URLSearchParams({ text, url: `https://${HOME}/chrome.html` })}` });
 });
 
 await load();

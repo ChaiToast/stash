@@ -33,7 +33,7 @@ Found something on another site? Press "Save this page" and it goes in the same 
 
 SHARE YOUR NUMBERS
 
-"120 saved. 3 used." STASH can draw a card with your totals. It shows how many you saved of each kind and none of the posts. Jobs and advice stay off the card until you tick them. You save or copy the picture yourself. STASH never posts it.
+"120 saved. 3 used." STASH can draw a card with your totals. It shows how many you saved of each kind and none of the posts. Jobs and advice stay off the card until you tick them. You save the picture, copy it or open a post on X with one press. STASH never posts it for you. Your first card brings three more colours with it.
 
 BEFORE YOU TURN IT ON
 

@@ -76,16 +76,21 @@
           <button class="icon" type="button" id="card-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
         <canvas id="card" width="1200" height="1200" role="img"></canvas>
+        <div class="d-acts">
+          <button class="primary" type="button" id="card-save">Save the picture</button>
+          <button class="quiet" type="button" id="card-x">Post it on X</button>
+          <button class="quiet" type="button" id="card-copy">Copy it</button>
+        </div>
+        <p id="card-done" class="where" role="status"></p>
+        <fieldset id="card-colours" hidden>
+          <legend>Colour</legend>
+          <div id="card-swatches"></div>
+        </fieldset>
         <fieldset>
           <legend>Kinds to show</legend>
           <div id="card-kinds"></div>
         </fieldset>
-        <p class="where">Only these numbers are in the picture. Nothing is posted for you.</p>
-        <p id="card-done" class="where" role="status"></p>
-        <div class="d-acts">
-          <button class="primary" type="button" id="card-save">Save the picture</button>
-          <button class="quiet" type="button" id="card-copy">Copy it</button>
-        </div>
+        <p class="where">Only these numbers are in the picture. You post it yourself, or you don't.</p>
       </div>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

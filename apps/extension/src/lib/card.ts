@@ -11,8 +11,17 @@ const H = 1200;
 const SHORT: Partial<Record<Kind, string>> = {
   TOOL: "tools", AESTHETIC: "looks", PRODUCT: "to buy", REPO: "repos", HOOK: "hooks", LIFE_ADVICE: "advice",
 };
-const RED = "#c91f2c";
-const YELLOW = "#ffc31f";
+const INK = "#06282a";
+/** Red is everyone's. The others come as a thank-you with the first card someone makes. */
+export const COLOURS = {
+  red: { name: "Red", ground: "#c91f2c", line: "#ffc31f", text: "#fff" },
+  yellow: { name: "Yellow", ground: "#ffc31f", line: "#a81723", text: INK },
+  green: { name: "Green", ground: "#00645f", line: "#ffc31f", text: "#fff" },
+  pink: { name: "Pink", ground: "#f78fb3", line: "#8c1220", text: INK },
+} as const;
+export type Colour = keyof typeof COLOURS;
+/** Where someone who sees the card finds STASH. Instagram has no links under a picture. */
+export const HOME = "chaitoast.github.io/stash";
 
 function labelPicture(kind: Kind, size: number): Promise<HTMLImageElement> {
   const svg = labelSvg(kind).replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"`);
@@ -21,22 +30,23 @@ function labelPicture(kind: Kind, size: number): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
-export async function drawCard(canvas: HTMLCanvasElement, { total, used, kinds }: Numbers): Promise<void> {
+export async function drawCard(canvas: HTMLCanvasElement, { total, used, kinds }: Numbers, colour: Colour = "red"): Promise<void> {
+  const { ground, line: accent, text } = COLOURS[colour];
   await Promise.all([document.fonts.load("100px Shrikhand"), document.fonts.load('700 40px "Anek Latin"')]);
   const pictures = await Promise.all(kinds.map(({ kind }) => labelPicture(kind, 400)));
   canvas.width = W;
   canvas.height = H;
   const pen = canvas.getContext("2d")!;
-  pen.fillStyle = RED;
+  pen.fillStyle = ground;
   pen.fillRect(0, 0, W, H);
-  pen.strokeStyle = YELLOW;
+  pen.strokeStyle = accent;
   pen.lineWidth = 8;
   pen.strokeRect(32, 32, W - 64, H - 64);
 
   const number = (n: number) => n.toLocaleString("en");
   const lines: [string, string][] = [
-    [`${number(total)} saved.`, "#fff"],
-    [used ? `${number(used)} used.` : "None used yet.", YELLOW],
+    [`${number(total)} saved.`, text],
+    [used ? `${number(used)} used.` : "None used yet.", accent],
   ];
   // One size for both lines, whatever the numbers are.
   let size = 190;
@@ -66,16 +76,18 @@ export async function drawCard(canvas: HTMLCanvasElement, { total, used, kinds }
     const x = left + (index % across) * (tile + spread);
     const at = top + Math.floor(index / across) * (tile + caption + gap);
     pen.drawImage(pictures[index]!, x, at, tile, tile);
-    pen.fillStyle = "#fff";
+    pen.fillStyle = text;
     pen.font = '700 34px "Anek Latin"';
     const name = SHORT[kind] ?? (count === 1 ? KINDS[kind].one : KINDS[kind].name).toLowerCase();
     pen.fillText(`${number(count)} ${name}`, x, at + tile + 42);
   });
 
-  pen.fillStyle = "#fff";
+  pen.fillStyle = text;
   pen.font = '800 38px "Anek Latin"';
   pen.fillText("STASH", 88, H - 84);
+  const after = 88 + pen.measureText("STASH").width + 18;
   pen.font = '600 34px "Anek Latin"';
+  pen.fillText(HOME, after, H - 84);
   pen.textAlign = "right";
   pen.fillText("What did you save?", W - 88, H - 84);
   pen.textAlign = "left";

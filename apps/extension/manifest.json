@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "STASH",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Save anything from any site, sorted on your own computer and easy to find again.",
   "minimum_chrome_version": "120",
   "permissions": [
