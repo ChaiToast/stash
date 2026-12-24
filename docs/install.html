@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get STASH for Chrome: four small steps, each with a short film</title>
+<meta name="description" content="Download STASH, put it in Chrome and turn it on. Every step has a short film, so you can copy what you see.">
+<meta name="theme-color" content="#ffc31f">
+<meta property="og:title" content="Get STASH for Chrome">
+<meta property="og:description" content="Four small steps, each with a short film. Then your Instagram saves and X bookmarks are in one library you can search.">
+<meta property="og:image" content="https://chaitoast.github.io/stash/card.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="fonts/shrikhand-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Shrikhand; src: url("fonts/shrikhand-400-latin.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Anek Latin"; font-weight: 100 800; src: url("fonts/anek-latin-latin.woff2") format("woff2"); font-display: swap; }
+:root { --ink: #06282a; --red: #c91f2c; --yellow: #ffc31f; --teal: #00645f; --pink: #f78fb3; --side: clamp(18px, 5vw, 80px); }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--yellow); color: var(--ink); font: 400 1.1875rem/1.5 "Anek Latin", "Avenir Next", system-ui, sans-serif; }
+::selection { background: var(--ink); color: var(--yellow); }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
+h1, h2 { font-family: Shrikhand, "Anek Latin", sans-serif; font-weight: 400; line-height: 1.05; letter-spacing: -.01em; text-wrap: balance; }
+h1 { font-size: clamp(2.7rem, 6vw, 5.6rem); max-width: 14ch; }
+h2 { font-size: clamp(2.2rem, 4.6vw, 4rem); }
+h3 { font-size: 1.7rem; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
+p { max-width: 56ch; text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+.skip { position: absolute; left: 12px; top: -80px; background: var(--ink); color: #fff; padding: 12px 18px; z-index: 9; }
+.skip:focus { top: 12px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px var(--side); }
+header a { font-weight: 700; text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+header a:first-child { font: 400 1.9rem/1 Shrikhand, sans-serif; }
+header a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 10px 28px; border: 0; border-radius: 6px; font: inherit; font-weight: 800; text-decoration: none; cursor: pointer; background: var(--ink); color: #fff; }
+.btn:hover { background: var(--teal); }
+.btn.red { background: var(--red); } .btn.red:hover { background: #a81723; }
+.btn.sun { background: var(--yellow); color: var(--ink); } .btn.sun:hover { background: #fff; }
+.btn.line { background: none; color: inherit; border: 2px solid; }
+.btn.line:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+.acts { display: flex; flex-wrap: wrap; gap: 14px; }
+.top { padding: clamp(26px, 5vh, 60px) var(--side) clamp(60px, 10vh, 110px); display: grid; gap: 24px; }
+.top .lead { font-size: 1.375rem; line-height: 1.42; }
+.phone { display: none; background: var(--ink); color: #fff; border-radius: 8px; padding: 24px; gap: 16px; }
+.on-phone .phone { display: grid; }
+section { padding: clamp(60px, 10vh, 116px) var(--side); }
+.steps { background: #fff; }
+.steps ol { padding: 0; list-style: none; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(24px, 5vw, 84px); align-items: center; padding: clamp(36px, 6vh, 64px) 0; border-top: 4px solid var(--red); }
+.steps li:last-child { padding-bottom: 0; }
+.say { display: grid; gap: 16px; justify-items: start; }
+.say h3::before { content: counter(step); display: block; font: 400 4.6rem/1 Shrikhand, sans-serif; color: var(--red); margin-bottom: 10px; }
+video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 8px; background: #8fd0c4; }
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+code { font: 700 1.25rem/1.3 ui-monospace, Menlo, Consolas, monospace; background: #e2f0ec; padding: 13px 16px; border-radius: 6px; user-select: all; }
+.note { margin-top: clamp(40px, 7vh, 72px); font-size: 1.0625rem; }
+.use { background: #8fd0c4; }
+.use ul { margin: 44px 0 46px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(34px, 5vw, 64px); }
+.use h3 { margin: 18px 0 6px; font-size: 1.45rem; }
+.thanks { background: var(--pink); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(30px, 6vw, 100px); align-items: center; }
+.thanks > div { display: grid; gap: 20px; justify-items: start; }
+.fan { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fan img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.wall { background: var(--teal); color: #fff; }
+.wall > * + * { margin-top: 20px; }
+.help { background: #fff; }
+dl { margin-top: 40px; display: grid; grid-template-columns: minmax(220px, .6fr) 1fr; }
+dt, dd { padding: 18px 0; border-top: 2px solid #aecbc4; }
+dt { font-weight: 800; font-size: 1.25rem; line-height: 1.25; padding-right: 28px; }
+footer { background: var(--red); color: #fff; padding: clamp(60px, 10vh, 110px) var(--side) 40px; }
+footer h2 { margin-bottom: 30px; }
+footer small { margin-top: 60px; font-size: 1rem; display: grid; gap: 10px; }
+@media (max-width: 860px) {
+  .steps li, .thanks, .use ul, dl { grid-template-columns: minmax(0, 1fr); }
+  dt { padding-bottom: 4px; } dd { border: 0; padding-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="chrome.html" aria-label="STASH, what it is">Stash</a><a href="#use">How to use it</a></header>
+<main id="main">
+  <div class="top">
+    <h1>Let's put STASH in your Chrome.</h1>
+    <p class="lead">There are four small steps, and you only do them once. Each one has a short film, so you can copy what you see. It's free, and there's no account to make.</p>
+    <div class="phone" id="phone">
+      <p>You seem to be on a phone, and STASH goes in Chrome on a computer. Send yourself this page and open it there.</p>
+      <div class="acts"><button type="button" class="btn sun" id="send">Send it to my computer</button></div>
+    </div>
+    <div class="acts"><a class="btn red" href="stash-for-chrome.zip" download>Download STASH</a><a class="btn line" href="#steps">Show me how</a></div>
+    <p>You need Chrome on a Mac or a Windows computer. This is an early version, and it isn't in the Chrome Web Store yet. That's why Chrome asks you for a few extra presses.</p>
+  </div>
+
+  <section class="steps" id="steps">
+    <ol>
+      <li><div class="say"><h3>Download STASH and open it</h3><p>Press <strong>Download STASH</strong>. Then open your Downloads folder and double-click the file. On Windows, right-click it and choose Extract All.</p><p>A folder called STASH comes out. Put it somewhere it can stay, like Documents. Chrome reads STASH from that folder, so please don't delete it.</p><a class="btn red" href="stash-for-chrome.zip" download>Download STASH</a></div><video src="how/get.mp4" poster="how/get.webp" width="1200" height="900" controls loop muted playsinline preload="none" aria-label="A film without sound. Someone presses Download STASH, double-clicks the file, and a folder called STASH comes out."></video></li>
+      <li><div class="say"><h3>Turn on one switch in Chrome</h3><p>Copy this, paste it where web addresses go, and press Enter:</p><p class="copy"><code>chrome://extensions</code><button type="button" id="copy" class="btn line">Copy</button></p><p>Now find <strong>Developer mode</strong> at the top right and switch it on. Leave it on, because Chrome can stop STASH without it.</p></div><video src="how/switch.mp4" poster="how/switch.webp" width="1200" height="900" controls loop muted playsinline preload="none" aria-label="A film without sound. Someone types chrome://extensions in the address bar and switches on Developer mode at the top right."></video></li>
+      <li><div class="say"><h3>Show Chrome the folder</h3><p>Press <strong>Load unpacked</strong>. Pick the STASH folder and press <strong>Select</strong>. On Windows it says Select Folder.</p><p>STASH is in your Chrome now.</p></div><video src="how/load.mp4" poster="how/load.webp" width="1200" height="900" controls loop muted playsinline preload="none" aria-label="A film without sound. Someone presses Load unpacked, picks the STASH folder, and STASH appears in the list of extensions."></video></li>
+      <li><div class="say"><h3>Tell STASH where to look</h3><p>A STASH page opens by itself. Read the two lines at the top, then press <strong>Agree and turn on for Instagram</strong>, and <strong>Allow</strong>.</p><p>STASH opens your Saved page and reads it from top to bottom. Stay on that tab. When it's done, your library opens. X works the same way.</p></div><video src="how/on.mp4" poster="how/on.webp" width="1200" height="900" controls loop muted playsinline preload="none" aria-label="A film without sound. Someone turns STASH on for Instagram, presses Allow, waits while the Saved page is read, and the library opens."></video></li>
+    </ol>
+    <p class="note">Most of these films show the real STASH, with my own saves in it. Chrome's address bar, its folder window and its Allow box are drawn, so yours look a little different. The posts belong to the people who made them.</p>
+  </section>
+
+  <section class="use" id="use">
+    <h2>It's in. Now what?</h2>
+    <ul>
+      <li><video src="how/save.mp4" poster="how/save.webp" width="1200" height="900" controls loop muted playsinline preload="none" aria-label="A drawn film without sound. A thumb taps save on a phone, and the same post appears in the library on a laptop."></video><h3>Save like you always do</h3><p>Tap save in the Instagram or X app on your phone. While Chrome is open on your laptop, STASH picks it up within half an hour.</p></li>
+      <li><video src="how/find.mp4" poster="how/find.webp" width="1200" height="900" controls loop muted playsinline preload="none" aria-label="A film without sound. Someone types paneer in the search box and 17 recipes appear."></video><h3>Look for it by name</h3><p>Type a word. I typed "paneer" and found seventeen recipes.</p></li>
+      <li><video src="how/used.mp4" poster="how/used.webp" width="1200" height="900" controls loop muted playsinline preload="none" aria-label="A film without sound. Someone opens a recipe and presses I used this."></video><h3>Tick it off</h3><p>Click a save to open it. Once you've cooked it, read it or tried it, press I used this.</p></li>
+      <li><video src="how/card.mp4" poster="how/card.webp" width="1200" height="900" controls loop muted playsinline preload="none" aria-label="A film without sound. Someone opens the card with their totals, saves the picture, and changes its colour."></video><h3>Make your card</h3><p>Press Share your numbers. The card shows how many you saved of each kind, and none of the posts.</p></li>
+    </ul>
+    <a class="btn" href="stash-for-chrome.zip" download>Download STASH</a>
+  </section>
+
+  <section class="thanks" id="share">
+    <div>
+      <h2>Show people what you saved.</h2>
+      <p>I have 104 workouts and 84 recipes, and 17 of those are paneer. What have you got? Make your card in STASH, then post it on X or put it in your Instagram story.</p>
+      <p>As a thank-you, your first card brings three more colours with it. They're yours to keep, whether you post the card or not.</p>
+      <a class="btn" href="https://x.com/intent/post?text=I%20found%20a%20way%20to%20search%20everything%20I%27ve%20saved%20on%20Instagram%20and%20X.&amp;url=https%3A%2F%2Fchaitoast.github.io%2Fstash%2Fchrome.html" target="_blank" rel="noopener">Tell people on X</a>
+    </div>
+    <div class="fan"><img src="how/card-red.webp" width="600" height="600" loading="lazy" alt="A red card. It says 1,312 saved, 1 used, with the number of workouts, tools, recipes and more."><img src="how/card-yellow.webp" width="600" height="600" loading="lazy" alt="The same card in yellow."><img src="how/card-green.webp" width="600" height="600" loading="lazy" alt="The same card in green."><img src="how/card-pink.webp" width="600" height="600" loading="lazy" alt="The same card in pink."></div>
+  </section>
+
+  <section class="wall" id="wall">
+    <h2>This wall is empty. Want to be first?</h2>
+    <p>I'd love to hang your card here, with your name and a link to you. Send me the picture, or a link if you've posted it. I only hang a card when the person who made it says yes, and I take it down if they change their mind.</p>
+    <a class="btn sun" href="https://github.com/ChaiToast/stash/issues/new?title=A%20card%20for%20the%20wall&amp;body=My%20card%2C%20or%20a%20link%20to%20it%3A%20%0AThe%20name%20to%20put%20under%20it%3A%20%0AYes%2C%20you%20can%20show%20my%20card%20on%20the%20STASH%20page." target="_blank" rel="noopener">Show me your card</a>
+    <p>That button opens GitHub, where you need a free account and other people can see what you write.</p>
+  </section>
+
+  <section class="help" id="help">
+    <h2>If something looks wrong</h2>
+    <dl>
+      <dt>I can't find Load unpacked</dt><dd>Turn on Developer mode at the top right. The button appears when you do.</dd>
+      <dt>Chrome says the manifest file is missing</dt><dd>You picked the folder around the STASH folder. Go one folder further in, to the one with a file called manifest.json, and pick that.</dd>
+      <dt>The STASH page didn't open</dt><dd>Press the puzzle piece at the top right of Chrome, then STASH.</dd>
+      <dt>Nothing came in</dt><dd>Check that you're signed in to Instagram or X in Chrome. Then open STASH again and press the button it shows you.</dd>
+      <dt>Could my account get in trouble?</dt><dd>It could. Instagram and X restrict automated reading of their pages, and could limit an account that uses it. If you'd rather not take that chance, leave both off and press "Save this page" on the things you want to keep.</dd>
+      <dt>How do I get a newer STASH?</dt><dd>It doesn't update by itself yet. Download it again, put the new STASH folder where the old one was, and press the round arrow on the STASH card at chrome://extensions. Your library stays. Save a copy of it first anyway.</dd>
+      <dt>How do I take it out?</dt><dd>Press Remove on the STASH card at chrome://extensions. Your library is deleted with it, so save a copy first if you want one.</dd>
+      <dt>Still stuck?</dt><dd><a href="https://github.com/ChaiToast/stash/issues">Tell me what you see</a>. You can also read <a href="https://github.com/ChaiToast/stash">all the code</a> and the <a href="privacy.html">privacy policy</a>.</dd>
+    </dl>
+  </section>
+</main>
+<footer>
+  <h2>There's something good in there.</h2>
+  <a class="btn sun" href="stash-for-chrome.zip" download>Download STASH</a>
+  <small><span>STASH is an independent project. Instagram, Meta, X and Google did not make it and do not endorse it.</span></small>
+</footer>
+<script>
+  // Films play while you can see them, and stay stopped if you stop them.
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm && "IntersectionObserver" in window) {
+    const seen = new IntersectionObserver((all) => {
+      for (const { target: film, isIntersecting: near } of all) {
+        film.dataset.near = near ? "1" : "";
+        if (!near) film.pause();
+        else if (!film.dataset.stopped) film.play().catch(() => {});
+      }
+    }, { threshold: 0.55 });
+    for (const film of document.querySelectorAll("video")) {
+      film.addEventListener("pause", () => { if (film.dataset.near && !document.hidden) film.dataset.stopped = "1"; });
+      film.addEventListener("play", () => { delete film.dataset.stopped; });
+      seen.observe(film);
+    }
+  }
+  const say = (button, words) => { const was = button.textContent; button.textContent = words; setTimeout(() => { button.textContent = was; }, 2500); };
+  document.getElementById("copy").addEventListener("click", (event) => {
+    const button = event.currentTarget;
+    navigator.clipboard.writeText("chrome://extensions").then(() => say(button, "Copied"), () => say(button, "Select it and copy"));
+  });
+  if (/Android|iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) document.documentElement.classList.add("on-phone");
+  document.getElementById("send").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const link = { title: "Get STASH for Chrome", url: "https://chaitoast.github.io/stash/install.html" };
+    if (navigator.share) await navigator.share(link).catch(() => {});
+    else await navigator.clipboard.writeText(link.url).then(() => say(button, "Link copied"), () => say(button, link.url));
+  });
+</script>
+</body>
+</html>

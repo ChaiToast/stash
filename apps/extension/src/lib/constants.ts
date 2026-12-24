@@ -61,6 +61,8 @@ export type ExtensionStorage = {
   engineDown: boolean;
   /** Store version: the week whose three picks have been seen. */
   seenWeek: number | null;
+  /** Store version: a card has been made, so the other colours are there, and the one in use. */
+  cardColour?: string;
   supabaseUrl?: string | null;
   supabaseAccessToken?: string | null;
   userId?: string | null;

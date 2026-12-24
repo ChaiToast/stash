@@ -42,3 +42,9 @@
 #card-kinds label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
 #card-kinds input { width: 20px; height: 20px; accent-color: var(--red); }
 #card-done:empty { display: none; }
+#card-done { font-weight: 600; }
+#card-ask .d-acts { flex-wrap: wrap; }
+#card-swatches { display: flex; flex-wrap: wrap; gap: 0 18px; }
+#card-swatches label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+#card-swatches input { appearance: none; flex: none; width: 28px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 2px solid var(--ink); border-radius: 3px; background: var(--swatch); }
+#card-swatches input:checked { box-shadow: inset 0 0 0 4px var(--swatch), inset 0 0 0 7px var(--swatch-line); }

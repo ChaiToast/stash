@@ -12,6 +12,7 @@
     "test": "node --test apps/engine/test/*.test.mjs apps/online/test/*.test.mjs apps/extension/test/*.test.mjs",
     "extension:package": "npm run package --workspace=@stash/extension",
     "extension:store": "npm run package:store --workspace @stash/extension",
+    "extension:download": "npm run package:download --workspace @stash/extension",
     "dev": "turbo dev",
     "build": "turbo build",
     "lint": "turbo lint",

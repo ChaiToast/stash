@@ -5,6 +5,11 @@ STASH sorts it, says what to do first, and brings back a few each week.
 
 One Node process, one SQLite file and, if you want it, one local AI model. No account, no API key, no per-post cost.
 
+**Only want to use it?** [Get STASH for Chrome](https://chaitoast.github.io/stash/install.html). It takes four steps, each with
+a short film. That version keeps your library in the browser and needs nothing else.
+
+The rest of this page is about the version that runs on your own computer, with a library you can open on your phone.
+
 ## Quick start
 
 You need [Node 24+](https://nodejs.org) (for `node:sqlite`) and Chrome.
@@ -174,6 +179,8 @@ To build it from source:
 npm install
 npm run extension:build     # apps/extension/dist, for Load unpacked
 npm run extension:package   # apps/extension/stash-extension.zip, for a release
+npm run extension:store     # the version that needs no engine, for the Chrome Web Store
+npm run extension:download  # the same, for docs/install.html: docs/stash-for-chrome.zip
 ```
 
 The engine URL defaults to `http://127.0.0.1:3031`; the user ID and token are only needed if you
