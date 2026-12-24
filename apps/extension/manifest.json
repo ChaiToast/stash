@@ -1,21 +1,28 @@
 {
   "manifest_version": 3,
   "name": "STASH",
-  "version": "0.1.0",
-  "description": "Turn your Instagram saves into a searchable personal library.",
-  "permissions": ["activeTab", "storage", "scripting"],
-  "host_permissions": ["https://www.instagram.com/*"],
+  "version": "0.6.0",
+  "description": "Save anything from any site, sorted on your own computer and easy to find again.",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "activeTab",
+    "alarms",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.instagram.com/*",
+    "http://127.0.0.1:3031/*",
+    "http://localhost:3031/*",
+    "http://127.0.0.1:54321/*"
+  ],
+  "optional_host_permissions": [
+    "https://x.com/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
-  "content_scripts": [
-    {
-      "matches": ["https://www.instagram.com/*/saved*"],
-      "js": ["content.js"],
-      "run_at": "document_idle"
-    }
-  ],
   "action": {
     "default_title": "STASH",
     "default_popup": "popup.html",
@@ -29,13 +36,5 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  },
-  "externally_connectable": {
-    "matches": [
-      "http://127.0.0.1:3000/*",
-      "http://localhost:3000/*",
-      "https://stash.app/*",
-      "https://*.vercel.app/*"
-    ]
   }
 }

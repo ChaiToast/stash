@@ -1,0 +1,47 @@
+/* Only what the online pages add. Colours, type, lists and sheets come from style.css. */
+
+.online main { max-width: 760px; margin: 0 auto; padding: 4px 18px calc(36px + env(safe-area-inset-bottom)); }
+.online .top { max-width: 760px; margin: 0 auto; border: 0; background: none; padding-inline: 18px; }
+#start { margin-bottom: 34px; }
+#start h1 { font-size: 1.9rem; margin-bottom: 12px; }
+.picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.picks button { width: 100%; display: grid; grid-template-columns: 84px 1fr; align-items: center; padding: 0; border: 0; border-radius: 6px; overflow: hidden; text-align: left; min-height: 84px; transition: transform .15s var(--ease); }
+.picks button:hover strong { text-decoration: underline; text-underline-offset: .18em; }
+.picks button:active { transform: scale(.99); }
+.picks svg { width: 84px; height: 84px; }
+.picks .says { padding: 12px 14px 12px 10px; min-width: 0; }
+.picks strong { display: block; font-size: 1.125rem; line-height: 1.25; overflow-wrap: anywhere; }
+.picks small { display: block; margin-top: 4px; font-size: .9375rem; overflow-wrap: anywhere; }
+.where { color: var(--muted); }
+.yours { margin-top: 44px; display: grid; gap: 12px; }
+.yours h2, #erase-h { font-size: 1.4rem; }
+.yours p { max-width: 60ch; color: var(--muted); }
+
+.bench { padding: 0; max-width: none; margin: 0; height: 100dvh; }
+.chat { height: 100%; display: flex; flex-direction: column; max-width: 620px; margin: 0 auto; }
+.chat header { padding: calc(16px + env(safe-area-inset-top)) 18px 12px; border-bottom: 2px solid var(--line); }
+.chat h1 { font-size: 1.5rem; }
+.chat header p { color: var(--muted); }
+#log { list-style: none; margin: 0; padding: 18px; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+#log li { max-width: 85%; padding: 10px 14px; border-radius: 14px; overflow-wrap: anywhere; }
+#log .theirs { align-self: flex-start; background: var(--surface); border-bottom-left-radius: 4px; }
+#log .mine { align-self: flex-end; background: var(--ink); color: var(--ground); border-bottom-right-radius: 4px; }
+#log a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.send { padding: 14px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 2px solid var(--line); display: grid; gap: 10px; }
+.send > p:first-child { font-weight: 700; }
+.samples { display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px; padding: 4px 18px; scrollbar-width: none; }
+.samples::-webkit-scrollbar { display: none; }
+.samples button { flex: none; min-height: 44px; padding: 4px 14px; border: 2px solid var(--field); border-radius: 6px; background: var(--surface); font-weight: 600; }
+.samples button:hover { border-color: var(--ink); }
+#form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.again { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; }
+.phone { display: none; }
+
+@media (min-width: 900px) {
+  .bench { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 48px; max-width: 1120px; margin: 0 auto; padding: 24px 36px; }
+  .chat { width: 100%; min-height: 0; }
+  .samples { flex-wrap: wrap; margin: 0; padding: 0; }
+  .phone { display: block; align-self: center; width: 390px; height: min(844px, 100%); border: 10px solid #06282a; border-radius: 44px; overflow: hidden; background: var(--ground); }
+  .phone iframe { width: 100%; height: 100%; border: 0; display: block; }
+}
+@media (min-width: 900px) and (prefers-color-scheme: dark) { .phone { border-color: #2c5a5c; } }
