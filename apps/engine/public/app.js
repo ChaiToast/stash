@@ -220,7 +220,7 @@ function openDetail(p) {
       closeButton()),
     el('div', { class: 'd-body' },
       p.data?.next_step ? el('div', {}, el('h3', {}, 'Start here'), el('p', { class: 'step' }, p.data.next_step)) : null,
-      p.summary ? el('p', {}, p.summary) : null,
+      p.summary && p.data?.by !== 'words' ? el('p', {}, p.summary) : null,
       p.caption ? el('div', {}, el('h3', {}, 'What you saved'), el('p', { class: 'd-text', tabindex: '0' }, p.caption)) : null,
       el('div', { class: 'd-acts' },
         webLink(p.url) ? el('a', { class: 'primary', href: p.url, target: '_blank', rel: 'noopener noreferrer' }, `Open on ${p.site || 'the web'}`) : null,
@@ -390,8 +390,9 @@ async function renderSetup() {
     importSection(),
 
     el('section', {}, el('h2', {}, 'Sorting'),
-      el('p', { role: 'status' }, s.queue.running ? `Sorting now. ${plural(s.pending, 'save')} left.` : s.pending ? `${plural(s.pending, 'save')} waiting.${s.queue.lastError ? ` It stopped: ${s.queue.lastError}.` : ''}` : 'Everything is sorted.'),
-      el('p', { class: 'muted' }, `Sorting runs on this computer with ${s.model}.`),
+      el('p', { role: 'status' }, s.queue.running ? `Sorting now. ${plural(s.pending || s.byWords, 'save')} left.` : s.pending ? `${plural(s.pending, 'save')} waiting.${s.queue.lastError ? ` It stopped: ${s.queue.lastError}.` : ''}` : 'Everything is sorted.'),
+      el('p', { class: 'muted' }, s.queue.ai ? `Sorting runs on this computer with ${s.model}.`
+        : `STASH is sorting by the words in each save. If you install Ollama and its ${s.model} model, an AI on this computer sorts them again and suggests a first step for each.`),
       el('div', { class: 'row' },
         s.pending && !s.queue.running ? button('quiet', 'Sort now', attempt(async (e) => { e.target.disabled = true; api('/api/queue/run', {}).catch(() => {}); await new Promise((r) => { setTimeout(r, 600); }); await renderSetup(); })) : null,
         s.unclassified ? button('quiet', 'Try unsorted saves again', attempt(async () => { const out = await api('/api/reclassify', {}); toast(out.requeued ? `Trying ${plural(out.requeued, 'save')} again.` : 'There is nothing new to try.'); await renderSetup(); })) : null)));

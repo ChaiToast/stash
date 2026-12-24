@@ -9,9 +9,12 @@
  * happily echo its own prompt back; a schema makes that impossible.
  */
 
-import { applyClassification, describePost, logRun, pendingPosts, rereadPosts } from './db.mjs';
+import { setImmediate as breathe } from 'node:timers/promises';
+
+import { applyClassification, describePost, logRun, pendingPosts, rereadPosts, wordSorted } from './db.mjs';
 import { describePage } from './fetchpage.mjs';
 import { githubRepo, siteOf } from './url.mjs';
+import { kindOf, plainText, titleOf } from './words.mjs';
 
 const OLLAMA = process.env.OLLAMA_HOST?.startsWith('http')
   ? process.env.OLLAMA_HOST
@@ -87,7 +90,34 @@ export async function ollamaUp() {
   try { return (await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(1200) })).ok; } catch { return false; }
 }
 
-/** Ollama itself is the problem, not these posts: keep them queued. */
+/** Ollama can be open without the model having been fetched. */
+export async function modelReady() {
+  try {
+    const { models = [] } = await (await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(1200) })).json();
+    const wanted = MODEL.includes(':') ? MODEL : `${MODEL}:latest`;
+    ai = models.some((m) => m.name === wanted || m.model === wanted);
+  } catch { ai = false; }
+  return ai;
+}
+
+/** No AI: the kind and the title come from the text, and there is no next step to offer. */
+function sortByWords(post) {
+  const text = plainText(post.caption || post.image_alt);
+  const category = kindOf(post.ig_url, text);
+  const title = titleOf(post.ig_url, text, post.source_account || null);
+  const rest = text.startsWith(title) ? text.slice(title.length).replace(/^[\s\p{P}]+/u, '') : text;
+  return {
+    id: post.id,
+    category,
+    confidence: category === 'UNCATEGORIZED' ? 0 : 0.7,
+    title,
+    summary: rest.replace(/\s+/g, ' ').slice(0, 200),
+    tags: [],
+    data: { actionable: true, by: 'words' },
+  };
+}
+
+/** Ollama itself is the problem, not these posts. */
 class OllamaDown extends Error {}
 
 async function classifyBatch(posts) {
@@ -200,9 +230,10 @@ let running = false;
 let processed = 0;
 let lastError = null;
 let lastAt = null;
+let ai = false;
 
 export function queueState() {
-  return { running, processed, lastError, lastAt, model: MODEL, batch: BATCH };
+  return { running, ai, processed, lastError, lastAt, model: MODEL, batch: BATCH };
 }
 
 async function describeBareLinks(batch) {
@@ -227,27 +258,39 @@ export async function processQueue() {
   lastAt = new Date().toISOString();
 
   try {
-    // Every pass moves its posts out of PENDING, so this ends when the queue is empty.
+    let ready = await modelReady();
+    // Every pass takes its posts out of PENDING, or out of the ones sorted by words, so this ends.
     for (;;) {
       let batch = pendingPosts(BATCH);
+      const again = !batch.length;
+      if (again && ready) batch = wordSorted(BATCH);
       if (!batch.length) break;
       // Not the queue again: a save that arrived meanwhile has not had its page read.
-      if (await describeBareLinks(batch)) batch = rereadPosts(batch);
+      if (!again && await describeBareLinks(batch)) batch = rereadPosts(batch);
 
-      try {
-        const results = await classifyWithRetry(batch);
-        applyClassification(results);
-        processed += results.length;
-        const failed = results.filter((r) => r.failed).length;
-        if (failed) lastError = `${failed} of ${results.length} posts could not be classified`;
-        logRun('classify', `${results.length - failed} of ${results.length} posts via ${MODEL}`, failed ? 0 : 1);
-      } catch (err) {
-        // Ollama is down or the model is missing. Leave the posts PENDING so the next
-        // sync, restart or "Run classification now" picks them up.
-        lastError = err.message;
-        logRun('classify', err.message, 0);
-        break;
+      let results;
+      if (ready) {
+        try {
+          results = await classifyWithRetry(batch);
+        } catch (err) {
+          // The AI stopped halfway. Words take over, and it goes over these when it is back.
+          ready = false;
+          ai = false;
+          lastError = err.message;
+          logRun('classify', err.message, 0);
+        }
       }
+      if (!results) {
+        if (again) break;
+        results = batch.map(sortByWords);
+        await breathe();
+      }
+
+      applyClassification(results, { again });
+      processed += results.length;
+      const failed = results.filter((r) => r.failed).length;
+      if (failed) lastError = `${failed} of ${results.length} posts could not be classified`;
+      logRun('classify', `${results.length - failed} of ${results.length} posts ${ready ? `via ${MODEL}` : 'by their words'}`, failed ? 0 : 1);
     }
     return { ok: true, processed, lastError };
   } finally {

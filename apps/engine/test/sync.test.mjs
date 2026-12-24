@@ -105,16 +105,16 @@ test('the collection comes from the Saved address', () => {
   assert.equal(collectionFromPath('/ana/saved/quick-dinners/17900000000000000/'), 'quick dinners');
 });
 
-test('saves made while Ollama is closed are sorted when it opens', { timeout: 40_000 }, async (t) => {
+test('saves sorted by words while Ollama is closed are sorted again when it opens, without being asked', { timeout: 40_000 }, async (t) => {
   const free = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
   const [port, model] = [await free(), await free()];
   const engine = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], {
-    env: { ...process.env, PORT: port, STASH_DATA: path.join(dir, 'late'), STASH_INBOX: path.join(dir, 'none.txt'), OLLAMA_HOST: `http://127.0.0.1:${model}`, HOST: '127.0.0.1', STASH_TOKEN: '' }, stdio: 'ignore',
+    env: { ...process.env, PORT: port, STASH_DATA: path.join(dir, 'late'), STASH_INBOX: path.join(dir, 'none.txt'), OLLAMA_HOST: `http://127.0.0.1:${model}`, HOST: '127.0.0.1', STASH_TOKEN: '', STASH_MODEL: '' }, stdio: 'ignore',
   });
   let confidence = 0.9;
   const ollama = http.createServer((req, res) => {
     const item = { index: 0, category: 'RECIPE', confidence, title: 'Dal', summary: '', tags: [], actionable: true, next_step: '' };
-    res.end(req.url === '/api/generate' ? JSON.stringify({ response: JSON.stringify({ results: [item] }) }) : '{}');
+    res.end(req.url === '/api/generate' ? JSON.stringify({ response: JSON.stringify({ results: [item] }) }) : JSON.stringify({ models: [{ name: 'qwen3:4b' }] }));
   });
   t.after(() => { engine.kill(); ollama.close(); ollama.closeAllConnections(); });
   const api = async (p, body) => (await fetch(`http://127.0.0.1:${port}${p}`, body && { method: 'POST', body: JSON.stringify(body) })).json();
@@ -122,10 +122,10 @@ test('saves made while Ollama is closed are sorted when it opens', { timeout: 40
 
   await until(() => api('/api/session'));
   await api('/api/ingest', { posts: [{ ig_url: 'https://www.instagram.com/p/D1/', caption: 'Dal, four whistles' }] });
-  await until(async () => (await api('/api/queue')).lastError);
-  assert.equal((await api('/api/posts')).items[0].category, 'PENDING');
+  await until(async () => (await api('/api/posts')).items[0].category !== 'PENDING');
+  assert.deepEqual([(await api('/api/posts')).items[0].category, (await api('/api/stats')).byWords], ['UNCATEGORIZED', 1]);
   await new Promise((resolve) => { ollama.listen(model, '127.0.0.1', resolve); });
-  assert.equal(await until(async () => { const [p] = (await api('/api/posts')).items; return p.category !== 'PENDING' && p.category; }), 'RECIPE');
+  assert.equal(await until(async () => { const [p] = (await api('/api/posts')).items; return p.title === 'Dal' && p.category; }), 'RECIPE');
 
   // A link whose page gave nothing can be tried again, even though the model answered.
   confidence = 0.2;

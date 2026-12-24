@@ -20,8 +20,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { db, insertPosts, logRun, meta, dedupedAtStartup } from './lib/db.mjs';
-import { ollamaUp, processQueue, queueState, CATEGORIES, MODEL } from './lib/classify.mjs';
+import { countWordSorted, db, insertPosts, logRun, meta, dedupedAtStartup } from './lib/db.mjs';
+import { modelReady, ollamaUp, processQueue, queueState, CATEGORIES, MODEL } from './lib/classify.mjs';
 import { extractPosts } from './lib/import.mjs';
 import { reportSync, syncState } from './lib/sync.mjs';
 import {
@@ -286,7 +286,7 @@ async function handle(req, res) {
 
     // -- stats / most saved ------------------------------------------------
     if (route === '/api/stats') {
-      return sendJson(res, 200, { ...stats(), queue: queueState(), model: MODEL, sync: syncState() });
+      return sendJson(res, 200, { ...stats(), byWords: countWordSorted(), queue: queueState(), model: MODEL, sync: syncState() });
     }
 
     if (route === '/api/most-saved') {
@@ -316,7 +316,7 @@ async function handle(req, res) {
         const category = CATEGORIES.includes(body.category) ? body.category : null;
         if (!status && !category) return sendJson(res, 400, { ok: false, error: 'status must be new|done|archived, or category a known one' });
         if (status) db.prepare('UPDATE posts SET status = ? WHERE id = ?').run(status, row.id);
-        if (category) db.prepare('UPDATE posts SET category = ?, confidence = 1, error = NULL WHERE id = ?').run(category, row.id);
+        if (category) db.prepare("UPDATE posts SET category = ?, confidence = 1, error = NULL, data = json_remove(data, '$.by') WHERE id = ?").run(category, row.id);
         return sendJson(res, 200, { ok: true, post: hydrate(db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id)) });
       }
     }
@@ -427,16 +427,24 @@ async function checkInbox() {
   } catch (err) { log(`inbox: ${err.message}`); }
 }
 
-/** Saves wait while Ollama is closed. Sort them when it opens, without anyone pressing a button. */
+/** Without the AI, saves are sorted by their words. When it appears it goes over them, without anyone pressing a button. */
 let modelUp = false;
+let wentOver = 0;
 async function checkModel() {
-  const up = await ollamaUp();
-  if (up && !modelUp) startQueue();
+  const up = await modelReady();
+  // A run that is still going by words would miss it, so look again next time.
+  if (up && queueState().running) return;
+  // It can also fail for a moment while it stays open, so what is left is tried again every ten minutes.
+  if (up && (!modelUp || (Date.now() - wentOver > 600_000 && countWordSorted()))) {
+    wentOver = Date.now();
+    startQueue();
+  }
   modelUp = up;
 }
 
 if (meta('door') === 'on') openDoor().catch((err) => log(`phone access: ${err.message}`));
 checkInbox();
+checkModel();
 setInterval(() => { checkInbox(); checkModel(); }, 15_000).unref();
 
 server.listen(PORT, HOST, () => {

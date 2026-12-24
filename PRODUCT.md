@@ -18,7 +18,7 @@ Sorting runs on a small AI model on the person's own computer. Three saves a wee
 ## Operating Context
 - Phone: saving from a share menu in seconds, one-handed; looking something up while cooking, shopping or applying.
 - Computer: importing old saves, a longer look through the library, connecting a phone.
-- The engine is a Node process on a Mac, with Ollama for sorting.
+- The engine is a Node process on a Mac, with Ollama for sorting. Without Ollama it sorts by words.
 
 ## Capabilities and Constraints
 - The library is one SQLite file. There is no account, hosted service or app-store app.

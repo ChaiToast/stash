@@ -3,18 +3,21 @@
 For everyone who saves things for later and then forgets them. Save any page, from any site, and
 STASH sorts it, says what to do first, and brings back a few each week.
 
-One Node process, one SQLite file, one local AI model. No account, no API key, no per-post cost.
+One Node process, one SQLite file and, if you want it, one local AI model. No account, no API key, no per-post cost.
 
 ## Quick start
 
-You need [Node 24+](https://nodejs.org) (for `node:sqlite`), [Ollama](https://ollama.com) and Chrome.
+You need [Node 24+](https://nodejs.org) (for `node:sqlite`) and Chrome.
 
 ```bash
-ollama pull qwen3:4b
 git clone https://github.com/ChaiToast/stash.git
 cd stash
 npm start
 ```
+
+STASH sorts by the words in each save. For better sorting and a first step for each one, install
+[Ollama](https://ollama.com) and run `ollama pull qwen3:4b`. It can be added at any time: the AI goes over
+what the words sorted and leaves alone anything you moved yourself.
 
 The library is at <http://127.0.0.1:3031>. The engine has no npm dependencies, so there is no
 install step. Then add the extension:
@@ -89,7 +92,9 @@ Phone page, iPhone inbox file ────────────┘         �
 - **Classification:** `qwen3:4b` with a *JSON schema* (`format: <schema>`), not bare `"json"`.
   Qwen3 echoed its prompt under the loose format and returned reasoning under a plain prompt.
 - **Batches:** four posts at a time, captions trimmed to 900 characters. A post missing from the
-  answer is retried alone. If Ollama is down, posts stay queued instead of being marked failed.
+  answer is retried alone. Without Ollama or its model, `lib/words.mjs` sorts by the words
+  in the save, the same rules the store extension uses. Those rows have `by: "words"` in `data`, and the AI goes over
+  them within 15 seconds of appearing.
 - **Deduplication:** a post is identified by its shortcode, so `/p/abc/`, `/reel/abc/`,
   `/user/p/abc/` and a trailing slash are one row. A startup pass cleans older duplicates.
 - **Most saved:** SQL over the categories, with share percentages and top account/collection/tags.
@@ -265,8 +270,8 @@ the half that was not used for tuning.
 
 **`engine offline` in the UI.** The engine is not running. Start it with `npm start`.
 
-**Rows stay `PENDING`.** `curl -s http://127.0.0.1:3031/api/queue`. If `lastError` mentions
-Ollama, open it and check `ollama list`. Sorting starts within 15 seconds. Posts that failed on their own
+**The AI does not sort.** `curl -s http://127.0.0.1:3031/api/queue`. `ai` is `false` when Ollama or the model is
+missing: open Ollama and check `ollama list`. Until then saves are sorted by their words. Posts that failed on their own
 are marked `UNCATEGORIZED` with the error; **Try unsorted saves again** puts them back.
 
 **Everything is `UNCATEGORIZED`.** The saves have no caption (private or deleted posts) or the model
@@ -301,6 +306,7 @@ apps/engine/
   server.mjs          HTTP API + static UI
   lib/db.mjs          node:sqlite schema, ingest, dedupe, queue rows
   lib/classify.mjs    Ollama client, JSON schema, confidence floor, queue
+  lib/words.mjs       sorting without an AI, shared with the extension
   mcp.mjs             read-only search for Claude and other MCP clients
   lib/import.mjs      Instagram export and link reader
   lib/url.mjs         link clean-up, one save per page

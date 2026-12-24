@@ -190,6 +190,17 @@ export function pendingPosts(limit = 8) {
   `).all(limit);
 }
 
+const BY_WORDS = "json_extract(data, '$.by') = 'words'";
+
+/** Sorted by their words because there was no AI. Once there is, it goes over them. */
+export function wordSorted(limit) {
+  return db.prepare(`SELECT * FROM posts WHERE category != 'PENDING' AND ${BY_WORDS} ORDER BY id DESC LIMIT ?`).all(limit);
+}
+
+export function countWordSorted() {
+  return db.prepare(`SELECT COUNT(*) AS n FROM posts WHERE category != 'PENDING' AND ${BY_WORDS}`).get().n;
+}
+
 /** The same posts again, with whatever was added to them since. */
 export function rereadPosts(posts) {
   const read = db.prepare('SELECT * FROM posts WHERE id = ?');
@@ -201,16 +212,19 @@ export function describePost(id, text) {
   db.prepare("UPDATE posts SET caption = trim(COALESCE(caption, '') || char(10) || ?, char(10)), data = '{}' WHERE id = ?").run(text.slice(0, 3000), id);
 }
 
-export function applyClassification(results) {
+/** With `again`, only saves that are still as the words left them: a person may have moved one meanwhile. */
+export function applyClassification(results, { again = false } = {}) {
   const stmt = db.prepare(`
     UPDATE posts SET
       category = ?, confidence = ?, title = ?, summary = ?, tags = ?, data = ?,
-      status = CASE WHEN status = 'archived' THEN status ELSE 'new' END,
       error = NULL, classified_at = ?
-    WHERE id = ?
+    WHERE id = ?${again ? ` AND ${BY_WORDS}` : ''}
   `);
 
-  const gate = db.prepare(`UPDATE posts SET category = 'UNCATEGORIZED', error = ?, classified_at = ? WHERE id = ?`);
+  const gate = db.prepare(again
+    // No answer the second time: what the words said stays, and it is not asked again.
+    ? `UPDATE posts SET data = json_remove(data, '$.by'), error = ?, classified_at = ? WHERE id = ? AND ${BY_WORDS}`
+    : `UPDATE posts SET category = 'UNCATEGORIZED', error = ?, classified_at = ? WHERE id = ?`);
 
   for (const row of results) {
     if (!row?.id) continue;
