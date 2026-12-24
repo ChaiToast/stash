@@ -22,8 +22,8 @@ what the words sorted and leaves alone anything you moved yourself.
 The library is at <http://127.0.0.1:3031>. The engine has no npm dependencies, so there is no
 install step. Then add the extension:
 
-1. Download `stash-extension.zip` from the [latest release](https://github.com/ChaiToast/stash/releases/latest) and unzip it, or build it (below).
-2. `chrome://extensions` → Developer mode → **Load unpacked** → the unzipped folder.
+1. In the `stash` folder, run `npm install` and `npm run extension:build`. The download in the v0.1.0 release is too old for this version.
+2. `chrome://extensions` → Developer mode → **Load unpacked** → `apps/extension/dist`.
 3. STASH opens a page: turn on **Instagram**, **X** or both. The toolbar icon shows the same buttons. If you're signed out, sign in when the page
    opens. Leave that tab in front while it reads your old saves.
 
