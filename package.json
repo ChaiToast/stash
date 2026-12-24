@@ -7,8 +7,10 @@
   ],
   "scripts": {
     "start": "node apps/engine/server.mjs",
-    "test": "node --test apps/engine/test/*.test.mjs",
+    "online": "node apps/online/server.mjs",
+    "test": "node --test apps/engine/test/*.test.mjs apps/online/test/*.test.mjs apps/extension/test/*.test.mjs",
     "extension:package": "npm run package --workspace=@stash/extension",
+    "extension:store": "npm run package:store --workspace @stash/extension",
     "dev": "turbo dev",
     "build": "turbo build",
     "lint": "turbo lint",

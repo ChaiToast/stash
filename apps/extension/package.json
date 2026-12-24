@@ -1,11 +1,13 @@
 {
   "name": "@stash/extension",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/generate-icons.mjs && node build.mjs",
+    "build": "node build.mjs",
+    "build:store": "node build.mjs --store",
     "package": "npm run build && cd dist && rm -f ../stash-extension.zip && zip -qr ../stash-extension.zip . -x '*.map'",
+    "package:store": "npm run build:store && cd dist-store && rm -f ../stash-chrome-web-store.zip && zip -qr ../stash-chrome-web-store.zip .",
     "dev": "node build.mjs --watch",
     "lint": "tsc --noEmit"
   },

@@ -136,6 +136,10 @@ test('page fetching never reaches the home network or this computer', async () =
 test('page text comes from share tags, and login walls give nothing', async () => {
   assert.deepEqual(readMeta('<meta content="Dal &amp; rice" property="og:title"><meta name="description" content="Four whistles">'), { title: 'Dal & rice', description: 'Four whistles' });
   assert.equal(await describePage('https://www.instagram.com/p/x/', async () => '<title>Instagram</title>'), '');
+  const post = '<meta property="og:title" content="Ana on Instagram: &quot;Dal, four whistles&quot;"><meta property="og:description" content="1,204 likes, 8 comments - ana.cooks on May 2, 2026: &quot;Dal, four whistles&quot;. ">';
+  assert.equal(await describePage('https://www.instagram.com/p/x/', async () => post), 'Dal, four whistles\nBy ana.cooks');
+  const tweet = JSON.stringify({ author_name: 'Ana', html: '<blockquote class="twitter-tweet"><p lang="en" dir="ltr">Ship it &amp; rest<br>then <a href="https://x.com/hashtag/sleep">#sleep</a></p>&mdash; Ana (@ana) <a href="https://x.com/ana/status/42">May 2, 2026</a></blockquote>' });
+  assert.equal(await describePage('https://x.com/i/status/42', async (u) => { assert.match(u, /^https:\/\/publish\.x\.com\/oembed\?.*url=https%3A%2F%2Fx\.com%2Fi%2Fstatus%2F42$/); return tweet; }), 'Ship it & rest then #sleep\nBy Ana');
   assert.equal(await describePage('https://youtu.be/x', async () => '{"title":"Edit faster","author_name":"Ana"}'), 'Edit faster\nBy Ana');
 });
 

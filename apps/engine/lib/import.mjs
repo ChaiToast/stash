@@ -52,6 +52,8 @@ export function extractPosts(input, collection = 'Imported', { anySite = false }
         collection_name: collection,
         ig_saved_at: context.savedAt,
         thumbnail_url: '',
+        // Neither links nor an export contain captions, so the public page is opened once, at sorting pace.
+        describe: true,
       });
       return;
     }

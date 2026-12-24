@@ -101,7 +101,15 @@ export function readMeta(html) {
 const OEMBED = [
   [/^(?:youtube\.com|youtu\.be)$/, 'https://www.youtube.com/oembed?format=json&url='],
   [/^(?:tiktok\.com|v[mt]\.tiktok\.com)$/, 'https://www.tiktok.com/oembed?url='],
+  // X pages are empty without a login. This is the address X gives sites that embed posts.
+  [/^(?:x|twitter)\.com$/, 'https://publish.x.com/oembed?omit_script=1&url='],
 ];
+
+/** X has no title, only the post itself as HTML. */
+const embedText = (o) => clean(o.title) || clean(o.html?.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[1].replace(/<[^>]+>/g, ' '));
+
+/** Instagram wraps the caption in like counts and repeats it in the title. */
+const INSTAGRAM = /(?:^|- )([\w.]+) on [A-Z][a-z]+ \d{1,2}, \d{4}: "([\s\S]+)"\.?$/;
 
 /** Text describing the page, or '' when the site gives nothing useful without a login. */
 export async function describePage(url, get = fetchPublic) {
@@ -111,12 +119,14 @@ export async function describePage(url, get = fetchPublic) {
   if (embed) {
     try {
       const o = JSON.parse(await get(embed[1] + encodeURIComponent(url)));
-      parts.push(clean(o.title), o.author_name && `By ${clean(o.author_name)}`);
+      parts.push(embedText(o), o.author_name && `By ${clean(o.author_name)}`);
     } catch { /* fall through to the page */ }
   }
   if (!parts[0]) {
     const page = readMeta(await get(url));
-    parts.push(page.title, page.description);
+    const post = host === 'instagram.com' && page.description.match(INSTAGRAM);
+    if (post) parts.splice(0, parts.length, post[2], `By ${post[1]}`);
+    else parts.push(page.title, page.description);
   }
   const text = [...new Set(parts.filter(Boolean))].join('\n');
   // Login walls describe the site, not the save.

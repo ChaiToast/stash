@@ -9,7 +9,7 @@
  * happily echo its own prompt back; a schema makes that impossible.
  */
 
-import { applyClassification, describePost, logRun, pendingPosts } from './db.mjs';
+import { applyClassification, describePost, logRun, pendingPosts, rereadPosts } from './db.mjs';
 import { describePage } from './fetchpage.mjs';
 import { githubRepo, siteOf } from './url.mjs';
 
@@ -81,6 +81,10 @@ function clamp(n) {
   const x = Number(n);
   if (Number.isNaN(x)) return 0;
   return Math.min(1, Math.max(0, x));
+}
+
+export async function ollamaUp() {
+  try { return (await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(1200) })).ok; } catch { return false; }
 }
 
 /** Ollama itself is the problem, not these posts: keep them queued. */
@@ -227,7 +231,8 @@ export async function processQueue() {
     for (;;) {
       let batch = pendingPosts(BATCH);
       if (!batch.length) break;
-      if (await describeBareLinks(batch)) batch = pendingPosts(BATCH);
+      // Not the queue again: a save that arrived meanwhile has not had its page read.
+      if (await describeBareLinks(batch)) batch = rereadPosts(batch);
 
       try {
         const results = await classifyWithRetry(batch);

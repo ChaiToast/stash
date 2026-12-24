@@ -21,8 +21,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { db, insertPosts, logRun, meta, dedupedAtStartup } from './lib/db.mjs';
-import { processQueue, queueState, CATEGORIES, MODEL } from './lib/classify.mjs';
+import { ollamaUp, processQueue, queueState, CATEGORIES, MODEL } from './lib/classify.mjs';
 import { extractPosts } from './lib/import.mjs';
+import { reportSync, syncState } from './lib/sync.mjs';
 import {
   PHONE_PORT, addresses, cancelCode, cookieFor, deviceFrom, devices, inboxState, newCode, pair, readInbox, removeDevice, saveShared,
 } from './lib/phone.mjs';
@@ -209,17 +210,11 @@ async function handle(req, res) {
 
     // -- health ------------------------------------------------------------
     if (route === '/api/health') {
-      let ollama = false;
-      try {
-        const r = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(1200) });
-        ollama = r.ok;
-      } catch { /* offline */ }
-
       return sendJson(res, 200, {
         ok: true,
         startedAt: STARTED,
         uptimeMinutes: Math.round((Date.now() - new Date(STARTED).getTime()) / 60000),
-        ollama,
+        ollama: await ollamaUp(),
         model: MODEL,
         categories: CATEGORIES,
         queue: queueState(),
@@ -252,6 +247,11 @@ async function handle(req, res) {
       });
     }
 
+    // -- automatic saves: the extension says how its last check went ---------
+    if (route === '/api/sync' && req.method === 'POST') {
+      return sendJson(res, 200, { ok: true, sync: reportSync(parseBody(await readBody(req, 4000)).sites) });
+    }
+
     // -- import (no Chrome required) ---------------------------------------
     // An Instagram data export (only post links are read), or pasted links from any site.
     if (route === '/api/import' && req.method === 'POST') {
@@ -267,8 +267,6 @@ async function handle(req, res) {
         });
       }
 
-      // A short pasted list is worth opening for titles. An export of hundreds is not.
-      if (Array.isArray(body.urls) && posts.length <= 50) for (const p of posts) p.describe = true;
       const { inserted, seen } = insertPosts(posts);
       logRun('import', `${seen} found, ${inserted} new`, 1);
       log(`import: ${seen} found, ${inserted} new`);
@@ -282,13 +280,13 @@ async function handle(req, res) {
         received: seen,
         inserted,
         deduped: seen - inserted,
-        note: 'imported; saves with no text will mostly stay unsorted',
+        note: 'imported; captions are read from the public pages as saves are sorted',
       });
     }
 
     // -- stats / most saved ------------------------------------------------
     if (route === '/api/stats') {
-      return sendJson(res, 200, { ...stats(), queue: queueState(), model: MODEL });
+      return sendJson(res, 200, { ...stats(), queue: queueState(), model: MODEL, sync: syncState() });
     }
 
     if (route === '/api/most-saved') {
@@ -351,9 +349,12 @@ async function handle(req, res) {
     if (route === '/api/reclassify' && req.method === 'POST') {
       // UNCATEGORIZED rows with an error are retryable. UNCATEGORIZED rows the model
       // deliberately chose (low confidence) are not silently re-run forever.
+      // Saves that never got any text have their page opened again: the site may have been down.
+      const bare = "COALESCE(caption, '') = ''";
       const reset = db.prepare(`
-        UPDATE posts SET category = 'PENDING', error = NULL
-        WHERE category = 'UNCATEGORIZED' AND (error IS NOT NULL OR confidence = 0)
+        UPDATE posts SET category = 'PENDING', error = NULL,
+          data = CASE WHEN ${bare} THEN '{"describe":true}' ELSE data END
+        WHERE category = 'UNCATEGORIZED' AND (error IS NOT NULL OR confidence = 0 OR ${bare})
       `).run();
 
       setImmediate(() => processQueue().catch(() => {}));
@@ -426,9 +427,17 @@ async function checkInbox() {
   } catch (err) { log(`inbox: ${err.message}`); }
 }
 
+/** Saves wait while Ollama is closed. Sort them when it opens, without anyone pressing a button. */
+let modelUp = false;
+async function checkModel() {
+  const up = await ollamaUp();
+  if (up && !modelUp) startQueue();
+  modelUp = up;
+}
+
 if (meta('door') === 'on') openDoor().catch((err) => log(`phone access: ${err.message}`));
 checkInbox();
-setInterval(checkInbox, 15_000).unref();
+setInterval(() => { checkInbox(); checkModel(); }, 15_000).unref();
 
 server.listen(PORT, HOST, () => {
   log(`STASH engine on http://${HOST}:${PORT}`);

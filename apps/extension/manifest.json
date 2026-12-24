@@ -1,10 +1,12 @@
 {
   "manifest_version": 3,
   "name": "STASH",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "Save anything from any site, sorted on your own computer and easy to find again.",
+  "minimum_chrome_version": "120",
   "permissions": [
     "activeTab",
+    "alarms",
     "storage",
     "scripting"
   ],
@@ -14,21 +16,13 @@
     "http://localhost:3031/*",
     "http://127.0.0.1:54321/*"
   ],
+  "optional_host_permissions": [
+    "https://x.com/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://www.instagram.com/*/saved*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "action": {
     "default_title": "STASH",
     "default_popup": "popup.html",

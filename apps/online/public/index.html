@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>STASH</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/online.css">
+</head>
+<body class="online">
+<a class="skip" href="#main">Skip to your saves</a>
+<header class="top"><span class="word">STASH</span></header>
+<main id="main" tabindex="-1">
+  <section id="closed" class="pair" hidden>
+    <div class="pair-art" id="closed-art"></div>
+    <h1>Open your library from the chat</h1>
+    <p id="closed-why">Send STASH a post. It answers with a link that opens your library here.</p>
+  </section>
+  <div id="app" hidden>
+    <section id="start" aria-labelledby="start-h">
+      <h1 id="start-h">Start with these</h1>
+      <ul class="picks" id="picks"></ul>
+    </section>
+    <section class="library" aria-labelledby="lib-h">
+      <div class="lib-head">
+        <h2 id="lib-h">Library</h2>
+        <label class="show">Show
+          <select id="status">
+            <option value="ACTIVE">Everything</option><option value="new">Not used yet</option><option value="done">Used</option><option value="archived">Put away</option>
+          </select>
+        </label>
+      </div>
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20"/></svg><span class="sr">Search your saves</span>
+        <input id="search" type="search" placeholder="Search your saves" autocomplete="off" enterkeyhint="search"></label>
+      <div class="kinds" id="kinds" role="group" aria-label="Kind of save"></div>
+      <ul class="list" id="list"></ul>
+      <button class="quiet more" id="more" type="button" hidden>Show more</button>
+    </section>
+    <section class="yours" aria-labelledby="yours-h">
+      <h2 id="yours-h">Your data</h2>
+      <p>These saves are kept on STASH's server so you can open them on any device.</p>
+      <div class="d-acts"><button class="quiet" type="button" id="leave">Sign out here</button><button class="quiet" type="button" id="erase">Delete everything</button></div>
+    </section>
+  </div>
+</main>
+<dialog id="detail" aria-labelledby="detail-h"><div id="detail-body"></div></dialog>
+<dialog id="erase-ask" aria-labelledby="erase-h"><div class="d-body">
+  <h2 id="erase-h">Delete your whole library?</h2>
+  <p>Every save and every message from STASH is removed from the server. This cannot be undone.</p>
+  <p class="error" id="erase-error" role="alert"></p>
+  <div class="d-acts"><button class="quiet" type="button" id="erase-no">Keep it</button><button class="primary" type="button" id="erase-yes">Delete everything</button></div>
+</div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

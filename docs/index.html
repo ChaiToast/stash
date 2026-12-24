@@ -146,6 +146,7 @@ footer small { font-size: 1rem; display: flex; flex-wrap: wrap; gap: 8px 28px; }
   .setup li::before { font-size: 2.4rem; }
   .acts .btn { flex: 1 1 100%; justify-content: center; }
 }
+.phone p + p { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -180,11 +181,12 @@ footer small { font-size: 1rem; display: flex; flex-wrap: wrap; gap: 8px 28px; }
 
   <section class="phone" id="phone">
     <div>
-      <h2>Save it from your phone, wherever you are.</h2>
-      <p>Say you're on the bus when a job post goes by. Tap Share, tap Save to STASH, and put the phone away. Recent job posts are the first thing STASH brings back.</p>
-      <h3>On an iPhone</h3>
-      <p>The link waits in your own iCloud Drive until your Mac picks it up. Your Mac can be at home, asleep.</p>
-      <h3>On Android</h3>
+      <h2>Keep saving the way you do now.</h2>
+      <p>Say you're on the bus when a job post goes by on Instagram. Tap save, like always, and put the phone away. Your computer at home checks your Instagram saves and X bookmarks every half hour, and files whatever is new.</p>
+      <p>Chrome has to be open there, and signed in. If your computer is asleep, STASH catches up when it wakes.</p>
+      <h3>Other apps, on an iPhone</h3>
+      <p>Tap Share, then Save to STASH. The link waits in your own iCloud Drive until your Mac picks it up. Your Mac can be at home, asleep.</p>
+      <h3>Other apps, on Android</h3>
       <p>Paste links into STASH at home. To save from the share menu, from anywhere, add Tailscale, a private network for your own devices.</p>
       <h3>In the kitchen</h3>
       <p>Scan a code once and your whole library opens on your phone while you're on the same Wi-Fi. Your computer needs to be awake for this part.</p>
@@ -224,8 +226,9 @@ footer small { font-size: 1rem; display: flex; flex-wrap: wrap; gap: 8px 28px; }
     <dl>
       <dt>Your library</dt><dd>One file on your computer. There's no account and no API key.</dd>
       <dt>Sorting</dt><dd>Runs on your computer. Your saves aren't sent anywhere to be read.</dd>
-      <dt>iPhone saves</dt><dd>The links pass through your own iCloud Drive.</dd>
-      <dt>Links from a phone</dt><dd>Your computer opens the public page once to read its title, so that site sees a visit. Pages behind a login usually give nothing.</dd>
+      <dt>Instagram and X</dt><dd>STASH reads your saved list in your own Chrome, where you're signed in. It doesn't read your password, and it doesn't like, post or change anything. Both sites restrict automated reading in their terms, so this stays off until you turn it on.</dd>
+      <dt>Links you share from an iPhone</dt><dd>The links pass through your own iCloud Drive.</dd>
+      <dt>Links with no text</dt><dd>Your computer opens the public page once to read its title or caption, so that site sees a visit. This covers links from a phone and old Instagram saves. Pages behind a login usually give nothing.</dd>
       <dt>Your home Wi-Fi</dt><dd>Phone access is off until you turn it on, and each phone needs a code. The connection at home isn't encrypted, so use it on Wi-Fi you trust. With Tailscale, it is encrypted.</dd>
       <dt>Claude</dt><dd>If you connect it, Claude sees the saves it looks up.</dd>
     </dl>
@@ -239,16 +242,16 @@ footer small { font-size: 1rem; display: flex; flex-wrap: wrap; gap: 8px 28px; }
       <li><div><h3>Get the AI model</h3><div class="cmd"><code>ollama pull qwen3:4b</code></div></div></li>
       <li><div><h3>Start STASH</h3><div class="cmd"><code>git clone https://github.com/chaitoast/stash.git && cd stash && npm start</code></div><p>Leave that window open. Your library is at <a href="http://127.0.0.1:3031">127.0.0.1:3031</a>.</p></div></li>
       <li><div><h3>Connect your phone</h3><p>In your library, open Phone and settings. It walks you through the iPhone shortcut and the code for your phone's browser.</p></div></li>
-      <li><div><h3>Add the Chrome button</h3><p>Download <a href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip">stash-extension.zip</a> and unzip it. In Chrome, open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked, and choose the folder. Now you can save any page, or bring in your old Instagram saves.</p></div></li>
+      <li><div><h3>Turn on automatic saves</h3><p>Download <a href="https://github.com/chaitoast/stash/releases/latest/download/stash-extension.zip">stash-extension.zip</a> and unzip it. In Chrome, open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked, and choose the folder. STASH opens a page where you can turn on Instagram, X or both. Your old saves come in first, so leave that tab in front until it's done.</p></div></li>
     </ol>
-    <p class="note">STASH isn't in the Chrome Web Store yet, which is why Chrome asks for Developer mode. It reads your Instagram Saved page the way you would, by scrolling, so a change on Instagram's side can break the sync. If that happens, please <a href="https://github.com/chaitoast/stash/issues">tell us</a>.</p>
+    <p class="note">STASH isn't in the Chrome Web Store yet, which is why Chrome asks for Developer mode. There is also <a href="chrome.html">a version that lives in Chrome alone</a>, without the AI or the phone library. It reads your saves the way you would, by scrolling the page, so a change on Instagram or X can break it. If that happens, please <a href="https://github.com/chaitoast/stash/issues">tell us</a>.</p>
   </section>
 </main>
 
 <footer>
   <h2>What did you mean to come back to?</h2>
   <div class="acts"><a class="btn" href="#setup">Set it up</a></div>
-  <small><a href="https://github.com/chaitoast/stash">See the code on GitHub</a><a href="https://github.com/chaitoast/stash/issues">Report an issue</a></small>
+  <small><a href="chrome.html">STASH for Chrome</a><a href="https://github.com/chaitoast/stash">See the code on GitHub</a><a href="https://github.com/chaitoast/stash/issues">Report an issue</a></small>
 </footer>
 
 <script type="module">

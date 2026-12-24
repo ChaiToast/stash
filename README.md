@@ -21,9 +21,15 @@ install step. Then add the extension:
 
 1. Download `stash-extension.zip` from the [latest release](https://github.com/ChaiToast/stash/releases/latest) and unzip it, or build it (below).
 2. `chrome://extensions` → Developer mode → **Load unpacked** → the unzipped folder.
-3. On any page, click STASH and press **Save this page**.
-4. For old Instagram saves, open `instagram.com/<you>/saved`, click STASH and press
-   **Sync Instagram saves**. Keep the tab in front.
+3. STASH opens a page: turn on **Instagram**, **X** or both. The toolbar icon shows the same buttons. If you're signed out, sign in when the page
+   opens. Leave that tab in front while it reads your old saves.
+
+From then on, save or bookmark in either app as usual, on any device. While Chrome is open, STASH
+checks every half hour in a background tab and sorts what is new. **Save this page** works on
+any other site.
+
+The extension is optional. The table under [Without a browser extension](#without-a-browser-extension)
+shows what works on its own. It also starts in Opera and Comet, which are built on Chromium.
 
 ## On your phone
 
@@ -42,9 +48,9 @@ Everything is off until you turn it on in **Phone and settings** at <http://127.
   can read, save, move and tick off saves; settings, imports and other phones stay on the computer.
 - **Tailscale.** Turn on HTTPS certificates in your tailnet, then run `tailscale serve --bg 3032`.
   Tailscale's certificates are listed publicly, and that includes your computer's name on the network.
-- **Links with no text.** For a link from a phone, or up to 50 pasted links, the computer opens the
-  public page once for its title. Instagram usually shows nothing without a login, so those saves
-  stay unsorted unless you add a note, sync them from Chrome, or pick a kind yourself.
+- **Links with no text.** The computer opens the public page once for its title or caption. Public
+  Instagram and X posts give their text without a login. Private and deleted ones give
+  nothing, so they stay unsorted unless you add a note or pick a kind yourself.
 
 ## Use it from Claude
 
@@ -63,7 +69,8 @@ part of your conversation; everything else stays on your computer.
 ## What runs now
 
 ```
-Any page, Instagram Saved ─► extension ───┐
+Instagram Saved, X Bookmarks,
+any page ─► extension ────────────────────┐
                                           ├─► POST /api/ingest ─► SQLite (posts)
 Instagram data export ─► Import box ──────┤         │
 Phone page, iPhone inbox file ────────────┘         │
@@ -112,7 +119,14 @@ curl -s http://127.0.0.1:3031/api/health
 
 ## Getting saves in
 
-### No Chrome: import
+### Without a browser extension
+
+| | Instagram | X |
+|---|---|---|
+| New saves | Share the post to *Save to STASH*, or paste its link | The same |
+| Old saves | Instagram export | One at a time, or the extension |
+| Text that arrives | The caption and account of a public post | The post and its author, cut short if long |
+| Nothing arrives for | Private and deleted posts | Protected and deleted posts |
 
 **Phone and settings** has a **Bring in old saves** section with two ways in:
 
@@ -127,11 +141,27 @@ curl -s -X POST http://127.0.0.1:3031/api/import \
   -d '{"urls":["https://www.instagram.com/p/ABC123/"]}'
 ```
 
-The account name and save date are kept when the export has them. Exports contain **no captions**,
-so expect many `UNCATEGORIZED` rows on this path. The extension sends captions and is the better
-door when Chrome is available.
+The account name and save date are kept when the export has them. Exports contain **no captions**, so
+the engine opens each public page once, four at a time, as it sorts. If Instagram stops answering
+partway, press **Try unsorted saves again** later.
 
-### Chrome extension
+### Automatic saves (the extension)
+
+| | |
+|---|---|
+| First read | The whole list, in a tab you can see. It pauses if you switch away, because the sites stop loading. |
+| Checks | Every 30 minutes while Chrome is open, and just after Chrome starts. One background tab per site, first page only, then it closes. |
+| Needs you when | A site signs you out, or you saved more than one page between checks. The toolbar icon shows **!** and the popup says what to do. |
+| Never does | Press anything on the site, call its API, or read cookies or passwords. |
+
+A save removed on Instagram or X stays in the library, and one you put away stays put away. Only the
+extension's own popup can start a first read. X access is asked for when you turn X on.
+
+Both sites restrict automated reading in their terms. STASH reads your own list slowly, in your own
+browser, but they could still limit an account for it.
+
+Instagram's Saved grid often has only automatic picture text ("May be an image of..."), so the engine
+reads the caption from the public page here too.
 
 To build it from source:
 
@@ -142,9 +172,9 @@ npm run extension:package   # apps/extension/stash-extension.zip, for a release
 ```
 
 The engine URL defaults to `http://127.0.0.1:3031`; the user ID and token are only needed if you
-set `STASH_TOKEN`. The sync scrolls one screen at a time and keeps posts as they appear. It stops
-after 10 seconds at the bottom with nothing new, or 30 if Instagram is still showing a loader, and
-says so if it had to give up while loading.
+set `STASH_TOKEN`. The first read scrolls one screen at a time and keeps posts as they appear. It stops
+after 10 seconds at the bottom with nothing new. If a site is still showing a loader after 30, the
+read counts as unfinished. It reads only the account that was signed in the first time.
 
 ---
 
@@ -153,6 +183,7 @@ says so if it had to give up while loading.
 | Method | Route | Purpose |
 |---|---|---|
 | `POST` | `/api/ingest` | Receive posts, store, queue classification. 202. |
+| `POST` | `/api/sync` | The extension reports how its last check went. Shown in `/api/stats`. |
 | `POST` | `/api/import` | Import an Instagram export, or `{"urls": []}` from any site. |
 | `GET` | `/api/health` | Engine, model, queue, categories. |
 | `GET` | `/api/stats` | Totals, category shares, top account/collection/tags. |
@@ -175,19 +206,28 @@ says so if it had to give up while loading.
 
 ## Tested
 
-On an M4 Mac with 16 GB RAM, using made-up captions and a mock Saved page:
+On an M4 Mac with 16 GB RAM, using made-up captions and stand-in Instagram and X sites:
 
 - **Sorting:** 20 of 22 labelled saves across all 13 categories landed in the right one, at about
   3.6 s each. Tutorials are sometimes filed as hooks.
-- **Sync:** 120 of 120 posts collected on a normal page, with a 4 s stall, with a 12 s stall behind
-  a loader, on a page that unloads old posts, and when Saved is opened from inside Instagram.
+- **Automatic saves:** in Chromium, for each site: signing in partway, 60 of 60 old saves, pausing when
+  the tab is hidden, then 2 of 2 new saves from a background tab that never came to the front. Also a
+  closed tab, a switched account, a sign-out, an empty page, and the engine being off.
+- **Background tabs:** Instagram's real public profile grid loads in a hidden tab without a login.
+- **Real public posts:** links to Instagram and X posts, sent through the inbox file, the import box and
+  the phone page, arrived with their text and were sorted. The posts were public ones, not from a
+  signed-in account.
 - **Import and links:** `npm test` covers Instagram exports, pasted links and duplicate handling.
 
 - **Phone:** `npm test` starts an engine and checks codes, what a phone may reach, saving, the inbox
   file, malformed requests and the block on private addresses. Offline use and Android sharing were
   checked in a simulated phone browser.
 
-Not yet tested: a real iPhone or Android phone, the Tailscale route, and a large real library.
+Not yet tested: automatic saves on a real signed-in Instagram or X account, sharing from a real iPhone or Android phone, and the Tailscale route.
+
+The store version read a real library of 1,312 saves, copied from the engine onto a stand-in Instagram page, in
+about a minute. Its word rules sorted half of them. Where both chose a kind, the rules and the AI agreed on 73% of
+the half that was not used for tuning.
 
 ---
 
@@ -198,7 +238,8 @@ Not yet tested: a real iPhone or Android phone, the Tailscale route, and a large
   that network with the right tools could read the traffic. Use Wi-Fi you trust, or Tailscale.
 - Phone keys are stored as hashes. Disconnecting a phone takes effect at once.
 - When the engine opens a saved page it refuses private and local addresses, also after redirects.
-- The extension accepts no messages from web pages, and reads a page only when you press a button.
+- The extension accepts no messages from web pages, and reads only pages you save
+  and the lists you turn on.
 - Saved text comes from strangers. A page written to trick the sorter can get itself a wrong title or
   category, so check the original before following a next step.
 
@@ -225,10 +266,10 @@ Not yet tested: a real iPhone or Android phone, the Tailscale route, and a large
 **`engine offline` in the UI.** The engine is not running. Start it with `npm start`.
 
 **Rows stay `PENDING`.** `curl -s http://127.0.0.1:3031/api/queue`. If `lastError` mentions
-Ollama, check `ollama list`, then press **Sort now** in Phone and settings. Posts that failed on their own
+Ollama, open it and check `ollama list`. Sorting starts within 15 seconds. Posts that failed on their own
 are marked `UNCATEGORIZED` with the error; **Try unsorted saves again** puts them back.
 
-**Everything is `UNCATEGORIZED`.** The saves have no caption (common with imports) or the model
+**Everything is `UNCATEGORIZED`.** The saves have no caption (private or deleted posts) or the model
 returned confidence below **0.6**. The category is deliberately not guessed.
 
 **Duplicate rows.** Restart the engine; `dedupeByShortcode()` runs at startup and merges by

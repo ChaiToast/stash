@@ -7,84 +7,46 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main class="popup">
-      <header class="header">
-        <div class="brand">
-          <span class="brand-mark">S</span>
-          <div>
-            <h1>STASH</h1>
-            <p>Save it now, find it when you need it.</p>
-          </div>
-        </div>
-      </header>
+    <header>
+      <h1>STASH</h1>
+      <button id="library" class="link" type="button">Open library</button>
+    </header>
 
-      <section class="actions">
-        <button id="save-button" class="button button-primary" type="button">
-          Save this page
-        </button>
-        <p id="save-message" class="sync-message">Works on any site.</p>
-      </section>
+    <div id="welcome" hidden>
+      <div id="labels" aria-hidden="true"></div>
+      <p class="hello">You saved it for a reason. Let's find it again.</p>
+    </div>
 
-      <section class="status-card">
-        <div class="status-row">
-          <span class="label">Status</span>
-          <span id="sync-status" class="status-pill status-idle">Idle</span>
-        </div>
-        <div class="status-row">
-          <span class="label">Posts found</span>
-          <strong id="posts-found">0</strong>
-        </div>
-        <div class="progress-block">
-          <div class="progress-labels">
-            <span id="progress-label">Ready to sync</span>
-            <span id="progress-percent">0%</span>
-          </div>
-          <div class="progress-track">
-            <div id="progress-bar" class="progress-bar"></div>
-          </div>
-        </div>
-        <p id="sync-message" class="sync-message">
-          Open Instagram Saved, then start a sync.
-        </p>
-        <p id="sync-error" class="sync-error hidden"></p>
-      </section>
+    <section aria-labelledby="auto-title">
+      <h2 id="auto-title">Automatic saves</h2>
+      <p class="small">Save in Instagram or X as you always do, on any device. STASH picks it up.</p>
+      <ul id="disclosure" class="small" hidden>
+        <li>STASH opens your saved page in a tab and keeps the text, link, picture and account name of each post in this browser. It sends them to nobody.</li>
+        <li>Instagram and X restrict automated reading of their pages, and could limit an account that uses it.</li>
+      </ul>
+      <p id="engine-down" class="problem" role="status" hidden>
+        STASH isn't running on this computer, so new saves are waiting.
+      </p>
+      <div id="sites"></div>
+      <button id="check" class="quiet" type="button" hidden>Check now</button>
+    </section>
 
-      <section class="actions">
-        <button id="sync-button" class="button button-secondary" type="button">
-          Sync Instagram saves
-        </button>
-        <button id="dashboard-button" class="button button-secondary" type="button">
-          Open library
-        </button>
-      </section>
+    <section id="save-section" aria-labelledby="save-title">
+      <h2 id="save-title">Any other site</h2>
+      <p class="small">Saves only the page you have open.</p>
+      <button id="save" class="quiet" type="button">Save this page</button>
+      <p id="save-message" class="small" role="status"></p>
+    </section>
 
-      <details class="auth-panel">
-        <summary>Engine connection</summary>
-        <p class="hint">
-          STASH runs on this computer, so the defaults work. Add a token only if you
-          started the engine with one.
-        </p>
-        <label>
-          Engine URL
-          <input id="supabase-url" type="url" placeholder="http://127.0.0.1:3031" />
-        </label>
-        <label>
-          User ID
-          <input id="user-id" type="text" placeholder="local (leave blank)" />
-        </label>
-        <label>
-          Access token
-          <input id="access-token" type="password" placeholder="local (leave blank)" />
-        </label>
-        <button id="save-auth-button" class="button button-secondary" type="button">
-          Save connection
-        </button>
-      </details>
-
-      <footer class="footer">
-        <span id="last-sync">Never synced</span>
-      </footer>
-    </main>
+    <details>
+      <summary>Engine connection</summary>
+      <p class="small">STASH runs on this computer, so the defaults work.</p>
+      <label>Engine address <input id="engine-url" type="url" placeholder="http://127.0.0.1:3031" /></label>
+      <label>User ID <input id="user-id" type="text" placeholder="local" /></label>
+      <label>Access token <input id="access-token" type="password" placeholder="local" /></label>
+      <button id="save-auth" class="quiet" type="button">Save connection</button>
+      <p id="auth-message" class="small" role="status"></p>
+    </details>
     <script type="module" src="popup.ts"></script>
   </body>
 </html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>STASH online, test</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/online.css">
+</head>
+<body class="try">
+<main class="bench">
+  <section class="chat" aria-labelledby="chat-h">
+    <header><h1 id="chat-h">Chat with STASH</h1><p>This stands in for Instagram. The posts are made up.</p></header>
+    <ol id="log" aria-live="polite"></ol>
+    <div class="send">
+      <p id="send-h">Send a post</p>
+      <div class="samples" id="samples" role="group" aria-labelledby="send-h"></div>
+      <form id="form"><label class="sr" for="text">Message</label><input id="text" autocomplete="off" maxlength="1000" placeholder="Or a link, or “library”"><button class="primary" type="submit">Send</button></form>
+      <p class="error" id="error" role="alert"></p>
+      <button class="again" type="button" id="again">Start again as a new person</button>
+    </div>
+  </section>
+  <section class="phone" aria-label="The library on a phone"><iframe id="library" title="Library" src="/"></iframe></section>
+</main>
+<script src="/try.js" type="module"></script>
+</body>
+</html>

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
-import { instagramCode, normalizeUrl } from './url.mjs';
+import { normalizeUrl } from './url.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = process.env.STASH_DATA || path.join(__dirname, '..', 'data');
@@ -97,6 +97,12 @@ export function meta(key, value) {
   return value;
 }
 
+/** Instagram's grid describes a picture by itself: "Video by Ana on May 2, 2026. May be an image of bread." */
+const AUTO_ALT = /^(?:(?:photo|video)(?: shared)? by .{1,200}? on \w+ \d{1,2}, \d{4}\b|may be an? |no photo description available)/i;
+
+const LEARNED = `posts.category = 'UNCATEGORIZED' AND COALESCE(posts.caption, '') = ''
+        AND (excluded.caption IS NOT '' OR (excluded.image_alt IS NOT '' AND COALESCE(posts.image_alt, '') = ''))`;
+
 export function insertPosts(posts) {
   const stmt = db.prepare(`
     INSERT INTO posts
@@ -104,8 +110,11 @@ export function insertPosts(posts) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(ig_url) DO UPDATE SET
       -- Saved as a bare link and unsorted, now with text: worth another look.
-      category       = CASE WHEN posts.category = 'UNCATEGORIZED' AND COALESCE(posts.caption, '') = '' AND excluded.caption IS NOT '' THEN 'PENDING' ELSE posts.category END,
-      caption        = CASE WHEN excluded.caption IS NOT '' THEN excluded.caption ELSE posts.caption END,
+      category       = CASE WHEN ${LEARNED} THEN 'PENDING' ELSE posts.category END,
+      data           = CASE WHEN ${LEARNED} THEN excluded.data ELSE posts.data END,
+      image_alt      = CASE WHEN excluded.image_alt IS NOT '' THEN excluded.image_alt ELSE posts.image_alt END,
+      -- What is here may include the person's own note, and a sync comes round every half hour.
+      caption        = CASE WHEN COALESCE(posts.caption, '') = '' THEN excluded.caption ELSE posts.caption END,
       thumbnail_url  = CASE WHEN excluded.thumbnail_url IS NOT '' THEN excluded.thumbnail_url ELSE posts.thumbnail_url END,
       collection_name = CASE WHEN excluded.collection_name NOT IN ('', 'Imported') THEN excluded.collection_name ELSE posts.collection_name END,
       source_account = CASE WHEN excluded.source_account IS NOT '' THEN excluded.source_account ELSE posts.source_account END,
@@ -119,17 +128,21 @@ export function insertPosts(posts) {
     const url = normalizeUrl(post.ig_url);
     if (!url) continue;
     seen += 1;
+    const alt = String(post.image_alt || '').slice(0, 800);
+    // The extension sends the picture's text as the caption too. When Instagram wrote it, the real
+    // caption is on the public page, and it must not replace one that is already here.
+    const auto = Boolean(alt) && post.caption === post.image_alt && AUTO_ALT.test(alt);
     const exists = db.prepare('SELECT id FROM posts WHERE ig_url = ?').get(url);
     stmt.run(
       url,
-      String(post.caption || '').slice(0, 4000),
-      String(post.image_alt || '').slice(0, 800),
+      auto ? '' : String(post.caption || '').slice(0, 4000),
+      alt,
       String(post.thumbnail_url || '').slice(0, 1200),
       String(post.source_account || '').slice(0, 200),
       String(post.collection_name || '').slice(0, 200),
       post.ig_saved_at || null,
       nowIso(),
-      post.describe ? '{"describe":true}' : '{}',
+      post.describe || auto ? '{"describe":true}' : '{}',
     );
     if (!exists) inserted += 1;
   }
@@ -138,40 +151,49 @@ export function insertPosts(posts) {
 }
 
 /**
- * One save can arrive as /p/<code>/ and /reel/<code>/ — normalising fixed new
- * writes, this cleans up anything written before that. Actions point at the
- * surviving row so a checklist item is never orphaned.
+ * One page can have been saved under several addresses before normalizeUrl learned about them.
+ * This moves old rows to today's address, or the next sync would add them a second time. The oldest
+ * row stays, and checklist items are pointed at it so none is orphaned.
  */
-export function dedupeByShortcode() {
+export function dedupeByAddress() {
   const rows = db.prepare('SELECT id, ig_url FROM posts ORDER BY id ASC').all();
   const keeper = new Map();
   const moveActions = db.prepare('UPDATE actions SET post_id = ? WHERE post_id = ?');
   const del = db.prepare('DELETE FROM posts WHERE id = ?');
+  const rename = db.prepare('UPDATE posts SET ig_url = ? WHERE id = ?');
   let removed = 0;
 
   for (const row of rows) {
-    const key = instagramCode(row.ig_url) ?? row.ig_url;
-    if (!keeper.has(key)) {
-      keeper.set(key, row.id);
+    const url = normalizeUrl(row.ig_url) ?? row.ig_url;
+    if (!keeper.has(url)) {
+      keeper.set(url, row);
       continue;
     }
-    moveActions.run(keeper.get(key), row.id);
+    moveActions.run(keeper.get(url).id, row.id);
     del.run(row.id);
     removed += 1;
   }
+  for (const [url, row] of keeper) if (url !== row.ig_url) rename.run(url, row.id);
 
   return removed;
 }
 
-export const dedupedAtStartup = dedupeByShortcode();
+export const dedupedAtStartup = dedupeByAddress();
 
+/** Newest first, so a save made today does not wait behind years of old ones. */
 export function pendingPosts(limit = 8) {
   return db.prepare(`
     SELECT * FROM posts
     WHERE category = 'PENDING'
-    ORDER BY id ASC
+    ORDER BY id DESC
     LIMIT ?
   `).all(limit);
+}
+
+/** The same posts again, with whatever was added to them since. */
+export function rereadPosts(posts) {
+  const read = db.prepare('SELECT * FROM posts WHERE id = ?');
+  return posts.map((p) => read.get(p.id)).filter(Boolean);
 }
 
 /** Adds the page's own title and description to a save that arrived as a bare link. */

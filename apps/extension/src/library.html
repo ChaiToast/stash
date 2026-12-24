@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>STASH library</title>
+    <link rel="icon" href="icons/icon48.png" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="online.css" />
+    <link rel="stylesheet" href="library.css" />
+  </head>
+  <body class="online">
+    <a class="skip" href="#main">Skip to your saves</a>
+    <header class="top"><span class="word">STASH</span><a id="set-up" href="popup.html">Automatic saves</a></header>
+    <main id="main" tabindex="-1">
+      <section id="closed" class="pair" hidden>
+        <h1>Your library didn't open</h1>
+        <p id="closed-why"></p>
+      </section>
+      <div id="app" hidden>
+        <section id="start" aria-labelledby="start-h">
+          <h1 id="start-h">Three for this week</h1>
+          <ul class="picks" id="picks"></ul>
+        </section>
+        <section class="library" aria-labelledby="lib-h">
+          <div class="lib-head">
+            <h2 id="lib-h">Library</h2>
+            <button class="textlink" type="button" id="share" hidden>Share your numbers</button>
+            <label class="show">Show
+              <select id="status">
+                <option value="ACTIVE">Everything</option>
+                <option value="new">Not used yet</option>
+                <option value="done">Used</option>
+                <option value="archived">Put away</option>
+              </select>
+            </label>
+          </div>
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20" /></svg>
+            <span class="sr">Search your saves</span>
+            <input id="search" type="search" placeholder="Search your saves" autocomplete="off" />
+          </label>
+          <div class="kinds" id="kinds" role="group" aria-label="Kind of save"></div>
+          <ul class="list" id="list"></ul>
+          <button class="quiet more" id="more" type="button" hidden>Show more</button>
+        </section>
+        <section class="yours" aria-labelledby="yours-h">
+          <h2 id="yours-h">Your data</h2>
+          <p>Your library is kept in this browser and nowhere else. Removing STASH from Chrome deletes it, so save a copy first if you want to keep it. A copy holds everything except the pictures.</p>
+          <div class="d-acts">
+            <button class="quiet" type="button" id="copy">Save a copy</button>
+            <button class="quiet" type="button" id="back">Bring back a copy</button>
+            <input type="file" id="back-file" accept=".csv,text/csv" aria-label="A copy that STASH made" hidden />
+            <button class="quiet" type="button" id="erase">Delete everything</button>
+          </div>
+        </section>
+      </div>
+    </main>
+    <dialog id="detail" aria-labelledby="detail-h"><div id="detail-body"></div></dialog>
+    <dialog id="erase-ask" aria-labelledby="erase-h">
+      <div class="d-body">
+        <h2 id="erase-h">Delete your whole library?</h2>
+        <p>Every save in STASH is removed from this browser, automatic saves are turned off, and STASH gives up its access to Instagram and X. What you saved on Instagram and X stays there. This cannot be undone.</p>
+        <p class="error" id="erase-error" role="alert"></p>
+        <div class="d-acts">
+          <button class="quiet" type="button" id="erase-no">Keep it</button>
+          <button class="primary" type="button" id="erase-yes">Delete everything</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="card-ask" aria-labelledby="card-h">
+      <div class="d-body">
+        <div class="card-head">
+          <h2 id="card-h">What I saved</h2>
+          <button class="icon" type="button" id="card-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </div>
+        <canvas id="card" width="1200" height="1200" role="img"></canvas>
+        <fieldset>
+          <legend>Kinds to show</legend>
+          <div id="card-kinds"></div>
+        </fieldset>
+        <p class="where">Only these numbers are in the picture. Nothing is posted for you.</p>
+        <p id="card-done" class="where" role="status"></p>
+        <div class="d-acts">
+          <button class="primary" type="button" id="card-save">Save the picture</button>
+          <button class="quiet" type="button" id="card-copy">Copy it</button>
+        </div>
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="library.js"></script>
+  </body>
+</html>

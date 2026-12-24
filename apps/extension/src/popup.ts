@@ -1,256 +1,187 @@
-import {
-  DEFAULT_SUPABASE_URL,
-  STALE_SYNC_MS,
-  type ExtensionStorage,
-  type Message,
-  type SyncStatus,
-} from "./lib/constants";
-import { isSavedPageUrl } from "./lib/storage";
+import { DEFAULT_SUPABASE_URL, type ExtensionStorage, type Message } from "./lib/constants";
+import { labelSvg } from "../../engine/public/labels.js";
+import { SITE_IDS, SITES, type SiteId } from "./lib/sites";
 
-const syncStatusEl = document.getElementById("sync-status")!;
-const postsFoundEl = document.getElementById("posts-found")!;
-const progressLabelEl = document.getElementById("progress-label")!;
-const progressPercentEl = document.getElementById("progress-percent")!;
-const progressBarEl = document.getElementById("progress-bar")!;
-const syncMessageEl = document.getElementById("sync-message")!;
-const syncErrorEl = document.getElementById("sync-error")!;
-const lastSyncEl = document.getElementById("last-sync")!;
-const syncButton = document.getElementById("sync-button") as HTMLButtonElement;
-const saveButton = document.getElementById("save-button") as HTMLButtonElement;
-const saveMessageEl = document.getElementById("save-message")!;
-const dashboardButton = document.getElementById(
-  "dashboard-button",
-) as HTMLButtonElement;
-const saveAuthButton = document.getElementById(
-  "save-auth-button",
-) as HTMLButtonElement;
-const supabaseUrlInput = document.getElementById(
-  "supabase-url",
-) as HTMLInputElement;
-const userIdInput = document.getElementById("user-id") as HTMLInputElement;
-const accessTokenInput = document.getElementById(
-  "access-token",
-) as HTMLInputElement;
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const ask = <T = { ok: boolean; error?: string }>(message: Message) =>
+  chrome.runtime.sendMessage(message) as Promise<T>;
 
-const STATUS_LABELS: Record<SyncStatus, string> = {
-  idle: "Idle",
-  scraping: "Scraping",
-  uploading: "Uploading",
-  classifying: "Classifying",
-  complete: "Complete",
-  error: "Error",
-};
-
-function formatLastSync(date: string | null): string {
-  if (!date) {
-    return "Never synced";
-  }
-
-  return `Last sync: ${new Date(date).toLocaleString()}`;
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text: string,
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.textContent = text;
+  return el;
 }
 
-function getProgress(state: ExtensionStorage): number {
-  switch (state.syncStatus) {
-    case "idle":
-      return 0;
-    case "scraping":
-      return Math.min(35, Math.max(8, state.scrapeProgress.scrolls * 4));
-    case "uploading":
-      if (state.uploadProgress.total === 0) {
-        return 45;
-      }
-      return (
-        40 +
-        (state.uploadProgress.sent / state.uploadProgress.total) * 45
-      );
-    case "classifying":
-      return 92;
-    case "complete":
-      return 100;
-    case "error":
-      return 0;
-    default:
-      return 0;
+function button(className: string, text: string, run: () => Promise<unknown>): HTMLButtonElement {
+  const el = element("button", className, text);
+  el.type = "button";
+  el.addEventListener("click", () => {
+    el.disabled = true;
+    void run().finally(() => {
+      el.disabled = false;
+    });
+  });
+  return el;
+}
+
+/** Chrome only asks for access to a site from a press, so this runs in the popup. */
+async function turnOn(site: SiteId): Promise<void> {
+  if (await chrome.permissions.request({ origins: [SITES[site].origin] })) {
+    await ask({ type: "TURN_ON", site });
   }
 }
 
-function getProgressLabel(state: ExtensionStorage): string {
-  switch (state.syncStatus) {
-    case "idle":
-      return "Ready to sync";
-    case "scraping":
-      return `Reading saved posts (${state.scrapeProgress.found} found)...`;
-    case "uploading":
-      return `Uploading batch ${state.uploadProgress.sent}/${state.uploadProgress.total}...`;
-    case "classifying":
-      return "Classifying with AI...";
-    case "complete":
-      return "Sync complete";
-    case "error":
-      return "Sync failed";
-    default:
-      return "Ready to sync";
-  }
+function ago(date: string | null): string {
+  if (!date) return "";
+  const minutes = Math.round((Date.now() - Date.parse(date)) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return new Date(date).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
-function renderState(state: ExtensionStorage): void {
-  syncStatusEl.textContent = STATUS_LABELS[state.syncStatus];
-  syncStatusEl.className = `status-pill status-${state.syncStatus}`;
+const posts = (n: number) => `${n} ${n === 1 ? "save" : "saves"}`;
 
-  const foundCount =
-    state.syncStatus === "complete"
-      ? state.lastSyncCount
-      : state.scrapeProgress.found;
+function siteRow(site: SiteId, state: ExtensionStorage): HTMLElement {
+  const { name, list } = SITES[site];
+  const { on, status, checkedAt, added, error } = state.sites[site];
+  const job = state.job?.site === site ? state.job : null;
+  const row = element("div", "site", "");
+  const top = element("div", "top", "");
+  top.append(element("h3", "", name));
+  row.append(top);
+  const say = (text: string, problem = false) => {
+    const line = element("p", problem ? "problem" : "small", text);
+    line.setAttribute("role", "status");
+    row.append(line);
+  };
 
-  postsFoundEl.textContent = String(foundCount);
+  if (job && job.mode !== "new") {
+    top.append(button("link", "Stop", () => ask({ type: "STOP" })));
+    if (job.waiting === "login") say(`Sign in to ${name} in the open tab. STASH carries on by itself.`, true);
+    else if (job.waiting) say(`In the ${name} tab, open your profile and then ${list}.`, true);
+    else if (job.paused) say(`Paused at ${job.found}. Go back to the ${name} tab to carry on.`, true);
+    else say(job.found ? `Reading: ${posts(job.found)} so far. Keep that tab in front.` : `Opening your ${list} page.`);
+    return row;
+  }
+  if (!on) {
+    say(`Reads your ${list} page once from top to bottom, then checks every half hour in a background tab.`);
+    // One clear place to begin. The second site waits until the first is on.
+    const first = site === SITE_IDS[0] || SITE_IDS.some((id) => state.sites[id].on);
+    row.append(button(first ? "primary" : "quiet", STORE ? `Agree and turn on for ${name}` : `Turn on for ${name}`, () => turnOn(site)));
+    return row;
+  }
 
-  const progress = getProgress(state);
-  progressBarEl.style.width = `${progress}%`;
-  progressPercentEl.textContent = `${Math.round(progress)}%`;
-  progressLabelEl.textContent = getProgressLabel(state);
-
-  syncMessageEl.textContent =
-    state.syncStatus === "complete"
-      ? `${state.lastSyncCount} posts sent to your library.`
-      : state.syncStatus === "scraping"
-        ? "Scrolling Instagram Saved. Keep this tab open and in front."
-        : state.syncStatus === "uploading"
-          ? "Sending posts to STASH in batches..."
-          : state.syncStatus === "classifying"
-            ? "Building your library..."
-            : "Open Instagram Saved, then start a sync.";
-
-  if (state.syncError) {
-    syncErrorEl.textContent = state.syncError;
-    syncErrorEl.classList.remove("hidden");
+  top.append(button("link", "Turn off", () => ask({ type: "TURN_OFF", site })));
+  const again = (text: string) => row.append(button("quiet", text, () => turnOn(site)));
+  if (state.sites[site].who) say(`For @${state.sites[site].who}`);
+  if (job) say("Checking now, in a background tab.");
+  else if (status === "signed-out") {
+    say(`You're signed out of ${name} in this browser, so new saves aren't coming in.`, true);
+    again("Sign in");
+  } else if (status === "unfinished") {
+    say("The first read was interrupted, so old saves are missing.", true);
+    again("Read them all");
+  } else if (status === "gap") {
+    say("You saved more than one page since the last check, so some may be missing.", true);
+    again("Read them all");
+  } else if (status === "empty") {
+    say(`Nothing found on your ${list} page. If you do have saves there, ${name} may have changed its page.`, true);
+    again("Try again");
+  } else if (status === "other") {
+    say(`${error ?? "Another account is signed in."} To change accounts, turn ${name} off and on again.`, true);
+  } else if (status === "error") {
+    say(error ?? "The last check failed.", true);
+    again("Try again");
   } else {
-    syncErrorEl.textContent = "";
-    syncErrorEl.classList.add("hidden");
+    say(`Checked ${ago(checkedAt)}, ${added ? `${added} new` : "nothing new"}.${error ? ` ${error}` : ""}`);
   }
-
-  lastSyncEl.textContent = formatLastSync(state.lastSyncDate);
-
-  const busy =
-    ["scraping", "uploading", "classifying"].includes(state.syncStatus) &&
-    Date.now() - state.updatedAt < STALE_SYNC_MS;
-  syncButton.disabled = busy;
-  syncButton.textContent = busy ? "Syncing..." : "Sync Instagram saves";
-
-  supabaseUrlInput.value = state.supabaseUrl ?? DEFAULT_SUPABASE_URL;
-  userIdInput.value = state.userId ?? "";
-  accessTokenInput.value = state.supabaseAccessToken ?? "";
+  return row;
 }
 
-async function loadState(): Promise<ExtensionStorage> {
-  const response = (await chrome.runtime.sendMessage({
-    type: "GET_SYNC_STATE",
-  })) as { ok: boolean; state?: ExtensionStorage };
+let drawn = "";
+async function draw(): Promise<void> {
+  const state = await ask<ExtensionStorage>({ type: "GET_STATE" });
+  $("engine-down").hidden = !state.engineDown;
+  // Only while there is nothing to manage yet, and only with room for it.
+  $("welcome").hidden = !STORE || !document.body.classList.contains("page") || SITE_IDS.some((id) => state.sites[id].on);
+  $("check").hidden = Boolean(state.job) || !SITE_IDS.some((id) => state.sites[id].on);
 
-  if (!response.ok || !response.state) {
-    throw new Error("Could not load sync state.");
+  // Rebuilding a row takes the keyboard focus with it, so only do it when something changed.
+  const now = JSON.stringify([state.sites, state.job && { ...state.job, at: 0 }]);
+  if (now === drawn) return;
+  drawn = now;
+  $("sites").replaceChildren(...SITE_IDS.map((id) => siteRow(id, state)));
+  if (!STORE && !document.activeElement?.closest("details")) {
+    $<HTMLInputElement>("engine-url").value = state.supabaseUrl ?? DEFAULT_SUPABASE_URL;
+    $<HTMLInputElement>("user-id").value = state.userId ?? "";
+    $<HTMLInputElement>("access-token").value = state.supabaseAccessToken ?? "";
   }
-
-  return response.state;
 }
 
-async function refresh(): Promise<void> {
-  const state = await loadState();
-  renderState(state);
-}
+const activeTab = async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
 
-async function getActiveTabUrl(): Promise<string | null> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab?.url ?? null;
-}
-
-syncButton.addEventListener("click", async () => {
-  const tabUrl = await getActiveTabUrl();
-
-  if (!tabUrl || !isSavedPageUrl(tabUrl)) {
-    syncErrorEl.textContent =
-      "Open instagram.com/yourname/saved before starting a sync.";
-    syncErrorEl.classList.remove("hidden");
-    return;
-  }
-
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) {
-    return;
-  }
-
-  syncButton.disabled = true;
-
-  try {
-    const response = await chrome.runtime.sendMessage({
-      type: "START_SYNC",
-      tabId: tab.id,
-    } satisfies Message);
-
-    if (!response?.ok) {
-      throw new Error(response?.error ?? "Could not start scrape.");
-    }
-  } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Could not reach the Instagram page. Refresh the Saved tab and try again.";
-    syncErrorEl.textContent = message;
-    syncErrorEl.classList.remove("hidden");
-    syncButton.disabled = false;
-  }
-});
-
-saveButton.addEventListener("click", async () => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+$("save").addEventListener("click", async () => {
+  const tab = await activeTab();
   if (!tab?.id) return;
-
-  saveButton.disabled = true;
-  saveButton.textContent = "Saving...";
-  const result = (await chrome.runtime
-    .sendMessage({ type: "SAVE_PAGE", tabId: tab.id } satisfies Message)
-    .catch(() => null)) as { ok: boolean; already?: boolean; error?: string } | null;
-  saveButton.disabled = false;
-  saveButton.textContent = "Save this page";
-  saveMessageEl.textContent = result?.ok
+  const save = $<HTMLButtonElement>("save");
+  save.disabled = true;
+  save.textContent = "Saving...";
+  const result = await ask<{ ok: boolean; already?: boolean; error?: string }>({
+    type: "SAVE_PAGE",
+    tabId: tab.id,
+  }).catch(() => null);
+  save.disabled = false;
+  save.textContent = "Save this page";
+  const message = $("save-message");
+  message.textContent = result?.ok
     ? result.already
       ? "Already in your library."
-      : "Saved. It will be sorted in a few seconds."
+      : STORE
+        ? "Saved in your library."
+        : "Saved. It will be sorted in a few seconds."
     : (result?.error ?? "Could not save this page.");
-  saveMessageEl.className = result?.ok ? "sync-message" : "sync-error";
+  message.className = result?.ok ? "small" : "problem";
 });
 
-dashboardButton.addEventListener("click", async () => {
-  const state = await loadState();
-  await chrome.tabs.create({ url: state.dashboardUrl });
+$("library").addEventListener("click", async () => {
+  const state = await ask<ExtensionStorage>({ type: "GET_STATE" });
+  await chrome.tabs.create({ url: STORE ? chrome.runtime.getURL("library.html") : state.dashboardUrl });
 });
 
-saveAuthButton.addEventListener("click", async () => {
-  const supabaseUrl = supabaseUrlInput.value.trim() || DEFAULT_SUPABASE_URL;
+$("check").addEventListener("click", () => void ask({ type: "CHECK_NOW" }));
+
+if (STORE) {
+  document.querySelector("details")?.remove();
+  $("disclosure").hidden = false;
+} else $("save-auth").addEventListener("click", async () => {
+  const supabaseUrl = $<HTMLInputElement>("engine-url").value.trim() || DEFAULT_SUPABASE_URL;
   const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(supabaseUrl);
-  const userId = userIdInput.value.trim() || (local ? "local" : "");
-  const supabaseAccessToken = accessTokenInput.value.trim() || (local ? "local" : "");
-
-  if (!local && (!userId || !supabaseAccessToken)) {
-    syncErrorEl.textContent = "User ID and access token are required for a hosted engine.";
-    syncErrorEl.classList.remove("hidden");
-    return;
-  }
-
-  await chrome.runtime.sendMessage({
-    type: "SAVE_AUTH",
-    supabaseUrl,
-    supabaseAccessToken,
-    userId,
-  } satisfies Message);
-
-  syncErrorEl.classList.add("hidden");
-  await refresh();
+  const userId = $<HTMLInputElement>("user-id").value.trim() || (local ? "local" : "");
+  const token = $<HTMLInputElement>("access-token").value.trim() || (local ? "local" : "");
+  const ready = Boolean(userId && token);
+  if (ready) await ask({ type: "SAVE_AUTH", supabaseUrl, supabaseAccessToken: token, userId });
+  $("auth-message").textContent = ready
+    ? "Connection saved."
+    : "A hosted engine needs a user ID and an access token.";
 });
 
-chrome.storage.onChanged.addListener((_changes, areaName) => {
-  if (areaName === "local") {
-    void refresh();
-  }
+chrome.storage.onChanged.addListener((_changes, area) => {
+  if (area === "local") void draw();
 });
 
-void refresh();
+// As a page of its own there is no other page to save.
+void chrome.tabs.getCurrent().then((tab) => {
+  $("save-section").hidden = Boolean(tab);
+  document.body.classList.toggle("page", Boolean(tab));
+  drawn = "";
+  void draw();
+});
+if (STORE) {
+  // Static drawings. Nothing from a save ever goes through innerHTML.
+  $("labels").innerHTML = ["RECIPE", "TRAVEL", "TOOL", "LIFE_ADVICE", "AESTHETIC", "WORKOUT"].map((kind) => labelSvg(kind)).join("");
+}

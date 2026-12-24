@@ -131,7 +131,7 @@ export function listPosts({ category, q, limit = 60, offset = 0, status } = {}) 
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const rows = db.prepare(`
     SELECT * FROM posts ${clause}
-    ORDER BY COALESCE(classified_at, created_at) DESC, id DESC
+    ORDER BY id DESC
     LIMIT ? OFFSET ?
   `).all(...args, Math.min(200, Number(limit) || 60), Math.max(0, Number(offset) || 0));
 

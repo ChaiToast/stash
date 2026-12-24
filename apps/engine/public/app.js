@@ -58,11 +58,17 @@ function setOffline(on) {
   renderNotice();
 }
 
+const SOURCES = [['instagram', 'Instagram'], ['x', 'X']];
+
 function renderNotice() {
   const waiting = outbox().length;
   const parts = [];
   if (offline) parts.push(session.phone ? 'Your computer is not answering, so this may be out of date.' : 'STASH is not running on this computer.');
   if (waiting) parts.push(`${plural(waiting, 'save')} waiting on this phone.`);
+  for (const [id, name] of SOURCES) {
+    const s = stats?.sync?.[id];
+    if (s?.on && s.status === 'signed-out') parts.push(`${name} is signed out in Chrome${session.phone ? ' on your computer' : ''}, so new saves aren't coming in.`);
+  }
   $('notice').textContent = parts.join(' ');
   $('notice').hidden = !parts.length;
 }
@@ -350,6 +356,8 @@ async function renderSetup() {
 
   const body = $('setup-body');
   body.replaceChildren(
+    syncSection(s.sync),
+
     p.mac ? el('section', {}, el('h2', {}, 'Save from an iPhone, anywhere'),
       el('p', {}, 'This adds STASH to the iPhone share menu. Your saves wait in your own iCloud Drive until this Mac picks them up, so it works away from home and while the Mac is asleep.'),
       el('ol', {},
@@ -402,6 +410,27 @@ async function checkSetup(known) {
   } catch { /* the notice already says so */ }
 }
 
+/** The extension does the reading. This says how its last check went. */
+function syncSection(sync = {}) {
+  const on = SOURCES.filter(([id]) => sync[id]?.on);
+  const words = {
+    ok: (s) => (s.added ? `${plural(s.added, 'new save')}.` : 'nothing new.'),
+    reading: () => 'reading now.',
+    'signed-out': () => 'signed out in Chrome. Click the STASH icon there to sign in.',
+    unfinished: () => 'the first read was interrupted. Click the STASH icon in Chrome to finish it.',
+    gap: () => 'some saves may be missing. Click the STASH icon in Chrome to read them all.',
+    empty: () => 'nothing was found on the page.',
+    error: () => 'the last check failed. Click the STASH icon in Chrome to see why.',
+  };
+  const when = (s) => (s.checkedAt ? new Date(s.checkedAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'Not checked yet');
+  return el('section', {}, el('h2', {}, 'Automatic saves from Instagram and X'),
+    el('p', {}, 'Save or bookmark in the app as you always do, on any device. While Chrome is open on this computer, STASH checks every half hour and sorts what is new.'),
+    on.length ? el('ul', { class: 'phones', role: 'status' }, ...on.map(([id, name]) => el('li', {}, el('span', {}, el('strong', {}, name), ` ${when(sync[id])}: ${words[sync[id].status]?.(sync[id]) ?? ''}`))))
+      : el('ol', {}, el('li', {}, 'Add the STASH extension to Chrome.'), el('li', {}, 'On the page that opens, turn on Instagram, X or both. If you are signed out, sign in when the page opens.'),
+        el('li', {}, 'Leave that tab in front while it reads your old saves. After that, checks happen in a background tab.')),
+    el('p', { class: 'muted' }, 'STASH only reads the list. It presses nothing on either site. Both restrict automated reading in their terms, so turning this on is your choice.'));
+}
+
 function importSection() {
   const file = el('input', { type: 'file', id: 'import-file', accept: '.json,application/json' });
   const text = el('textarea', { id: 'import-text', rows: '3', placeholder: 'https://' });
@@ -421,9 +450,10 @@ function importSection() {
     } finally { go.disabled = false; }
   }) }, 'Bring them in');
   return el('section', {}, el('h2', {}, 'Bring in old saves'),
-    el('p', {}, 'In Chrome, open your Instagram Saved page, click the STASH icon and press Sync Instagram saves. Or use one of these:'),
+    el('p', {}, 'No browser extension needed. Your computer opens each public page once to read its caption, so a long list takes a while.'),
     el('label', { for: 'import-file' }, 'Instagram export, saved_posts.json'), file,
-    el('label', { for: 'import-text' }, 'Links from any site, one on each line'), text, go);
+    el('label', { for: 'import-text' }, 'Links from any site, one on each line'), text, go,
+    el('p', { class: 'muted' }, 'If automatic saves are on, your old Instagram saves and X bookmarks are already here.'));
 }
 
 // ---------------------------------------------------------------------------
@@ -447,6 +477,7 @@ function route() {
 async function refresh() {
   [stats, plan] = await Promise.all([api('/api/stats'), api('/api/plan')]);
   if (plan.actions.length < 3 && stats.categories.length) plan = await api('/api/plan', { force: false }).catch(() => plan);
+  renderNotice();
   keepFocus(() => { renderWeek(); renderKinds(); });
   await loadLibrary();
 }
