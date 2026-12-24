@@ -315,3 +315,12 @@ apps/extension/
   src/popup.ts        URL-only local connect
   dist/               load-unpacked build
 ```
+
+## Licence
+
+Copyright (C) 2026 ChaiToast. STASH is free software under the [GNU AGPL, version 3 only](LICENSE)
+(`AGPL-3.0-only`), without any warranty. If you share a changed version, or let people use one over a network, you must
+offer them its source code under the same licence. The licence does not cover the STASH name.
+
+The fonts have their own licence, the [SIL Open Font License](docs/fonts/OFL.txt). The posts shown in the demo
+and the store pictures belong to the people who made them and are not covered either.
