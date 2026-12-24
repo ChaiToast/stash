@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STASH for Chrome: find what you saved on Instagram and X</title>
+<meta name="description" content="STASH turns your Instagram saves and X bookmarks into one library you can search. It stays in your own browser.">
+<meta name="theme-color" content="#ffc31f">
+<meta property="og:title" content="I saved 1,312 posts. What was I going to cook?">
+<meta property="og:description" content="Your Instagram saves and X bookmarks in one library you can search, kept in your own browser.">
+<meta property="og:image" content="https://chaitoast.github.io/stash/card.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="fonts/shrikhand-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Shrikhand; src: url("fonts/shrikhand-400-latin.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Anek Latin"; font-weight: 100 800; src: url("fonts/anek-latin-latin.woff2") format("woff2"); font-display: swap; }
+:root { --ink: #06282a; --red: #c91f2c; --yellow: #ffc31f; --teal: #00645f; --pink: #f78fb3; --side: clamp(18px, 5vw, 80px); }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--yellow); color: var(--ink); font: 400 1.1875rem/1.5 "Anek Latin", "Avenir Next", system-ui, sans-serif; }
+h1, h2, p, dl, dd { margin: 0; }
+h1, h2 { font-family: Shrikhand, "Anek Latin", sans-serif; font-weight: 400; line-height: 1.05; letter-spacing: -.01em; text-wrap: balance; }
+h1 { font-size: clamp(2.7rem, 4.7vw, 5rem); }
+h2 { font-size: clamp(2.2rem, 4.6vw, 4rem); }
+p { max-width: 58ch; text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+.skip { position: absolute; left: 12px; top: -80px; background: var(--ink); color: #fff; padding: 12px 18px; z-index: 9; }
+.skip:focus { top: 12px; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--side); }
+header a { font-weight: 700; text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+header a:first-child { font: 400 1.9rem/1 Shrikhand, sans-serif; }
+header a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.btn { display: inline-flex; align-items: center; min-height: 54px; padding: 10px 26px; border-radius: 6px; font-weight: 800; text-decoration: none; background: var(--yellow); color: var(--ink); }
+.btn:hover { background: #fff; }
+.btn.line { background: none; color: inherit; border: 2px solid; }
+.btn.line:hover { background: #fff; color: var(--ink); border-color: #fff; }
+.acts { display: flex; flex-wrap: wrap; gap: 14px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); margin: 6px var(--side) clamp(44px, 8vh, 88px); background: var(--red); color: #fff; border-radius: 8px; overflow: hidden; }
+.sleeve { position: relative; padding: clamp(36px, 4.6vw, 72px); display: flex; flex-direction: column; justify-content: center; gap: clamp(18px, 2.6vh, 28px); }
+.sleeve::before { content: ""; position: absolute; inset: 12px; border: 3px solid var(--yellow); pointer-events: none; }
+.hero figure { margin: 0; background: #fff; color: var(--ink); display: flex; flex-direction: column; }
+video { display: block; width: 100%; height: auto; aspect-ratio: 1; background: var(--yellow); }
+figcaption { padding: 12px 20px 10px; font-weight: 600; font-size: 1rem; }
+section { padding: clamp(60px, 10vh, 116px) var(--side); }
+section h2 + p, section p + p { margin-top: 20px; }
+.week { background: #fff; }
+.monday { background: #8fd0c4; }
+h3 { margin: 0 0 6px; font-size: 1.35rem; line-height: 1.2; font-weight: 800; }
+ol { margin: 40px 0 34px; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 3.4vw, 56px); }
+li { counter-increment: step; border-top: 4px solid var(--red); padding-top: 14px; }
+li::before { content: counter(step); display: block; font: 400 2.6rem/1.1 Shrikhand, sans-serif; color: var(--red); }
+.share { background: var(--pink); display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: clamp(30px, 6vw, 100px); align-items: center; }
+.share img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.keep { background: var(--teal); color: #fff; }
+dl { margin-top: 40px; display: grid; grid-template-columns: minmax(200px, .55fr) 1fr; }
+dt, dd { padding: 18px 0; border-top: 2px solid #ffffff66; }
+dt { font-weight: 800; font-size: 1.25rem; line-height: 1.25; padding-right: 28px; }
+footer { background: var(--ink); color: #fff; padding: clamp(60px, 10vh, 110px) var(--side) 40px; }
+footer h2 { margin-bottom: 40px; }
+footer small { font-size: 1rem; display: grid; gap: 10px; }
+@media (max-width: 860px) {
+  .hero, .share { grid-template-columns: 1fr; }
+  .share img { max-width: 420px; }
+  dl, ol { grid-template-columns: 1fr; }
+  dt { padding-bottom: 4px; } dd { border: 0; padding-top: 0; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="chrome.html" aria-label="STASH">Stash</a><a href="privacy.html">Privacy policy</a></header>
+<main id="main">
+  <div class="hero">
+    <div class="sleeve">
+      <h1>I saved 1,312 posts. What was I going to cook?</h1>
+      <p>Paneer, it turns out. Seventeen times. I only know because STASH read my Saved folder and turned it into a library I can search, with the picture of each post. It can do that with yours, and with your bookmarks on X.</p>
+      <!-- Once it is in the store: put <a class="btn" href="STORE LINK">Add to Chrome</a> first in .acts, and take out the last line. -->
+      <div class="acts"><a class="btn" href="#use">How you use it</a><a class="btn line" href="#keep">What it keeps</a></div>
+      <p>STASH is on its way to the Chrome Web Store.</p>
+    </div>
+    <figure>
+      <video src="stash-demo.mp4" poster="stash-demo.webp" width="1080" height="1080" controls muted playsinline preload="none" aria-label="A 29 second recording of STASH, without sound. It shows a library of 1,312 saved posts sorted into kinds, finds 17 with paneer, marks one as used and makes a card with the totals."></video>
+      <figcaption>This is my own library, with the food moved to the front. The posts belong to the people who made them.</figcaption>
+    </figure>
+  </div>
+
+  <section class="week" id="use">
+    <h2>Save on your phone. Find it on your laptop.</h2>
+    <ol>
+      <li><h3>On your laptop, once</h3><p>Add STASH to Chrome and turn it on for Instagram, X or both. It opens your saved page in a tab, reads it from top to bottom and builds your library.</p></li>
+      <li><h3>On your phone, like always</h3><p>You're on the sofa and a recipe goes by. Tap save in the Instagram or X app. There's nothing to install on the phone.</p></li>
+      <li><h3>Back on your laptop</h3><p>While Chrome is open, STASH looks for new saves every half hour. Search "paneer", or open Recipes, and there it is.</p></li>
+    </ol>
+    <p>The library itself opens in Chrome on a computer. Your phone does the saving.</p>
+  </section>
+
+  <section class="monday">
+    <h2>Three to come back to, every Monday.</h2>
+    <p>It's easy to never open that folder again. So on Mondays STASH picks three of your saves, and at least one comes from the older half of your library. Make the tacos, or don't, and look again next week.</p>
+  </section>
+
+  <section class="share">
+    <img src="card.webp" width="1200" height="1200" loading="lazy" alt="A red card in the style of a matchbox. It says 1,312 saved, 1 used, and shows 104 workouts, 101 tools, 84 recipes, 63 looks, 41 hooks, 38 things to buy, 18 places and 16 books.">
+    <div>
+      <h2>How many have you used?</h2>
+      <p>STASH can make this card from your own numbers. It shows totals and none of the posts. Jobs and advice are left off until you tick them, because they can say more about you than a recipe does.</p>
+      <p>You save or copy the picture yourself. STASH never posts it.</p>
+    </div>
+  </section>
+
+  <section class="keep" id="keep">
+    <h2>What it keeps, and who can see it</h2>
+    <dl>
+      <dt>Who can see my library?</dt><dd>You, and anyone who can use your Chrome profile. There's no account and no server. STASH's own pages are set up so that Chrome stops them from sending anything out.</dd>
+      <dt>How well does it sort?</dt><dd>It goes by the words in each post, in your browser, with no AI. In my library it placed about half. The rest wait under Unsorted, where you can move them yourself.</dd>
+      <dt>What if someone else uses my computer?</dt><dd>STASH checks who is signed in to Instagram or X before it reads. If it's someone else, it reads none of their saves and tells you.</dd>
+      <dt>Could my account get in trouble?</dt><dd>It could. Instagram and X restrict automated reading of their pages, and could limit an account that uses it. If you'd rather not take that chance, leave both off and press "Save this page" on the things you want to keep.</dd>
+      <dt>What if I remove it?</dt><dd>Your library goes with it, so save a copy first. The copy has the text and links but no pictures, and STASH can bring it back.</dd>
+      <dt>What does it do with what it reads?</dt><dd>It builds your library, and nothing else. The use of information received by STASH follows the Chrome Web Store User Data Policy, including the Limited Use requirements. The <a href="privacy.html">privacy policy</a> lists everything it keeps.</dd>
+    </dl>
+  </section>
+</main>
+<footer>
+  <h2>What did you save?</h2>
+  <small><a href="https://github.com/ChaiToast/stash/issues">Report an issue</a><span>STASH is an independent project. Instagram, Meta and X did not make it and do not endorse it.</span></small>
+</footer>
+</body>
+</html>
