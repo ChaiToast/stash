@@ -52,6 +52,11 @@ test('three picks: the same all week, others the next, one of them old, never on
   assert.deepEqual(picksFrom([], 1), []);
 });
 
+test('jokes, news and photos of moments are not put forward', () => {
+  const saves = ['FUNNY', 'NEWS', 'PHOTO', 'RECIPE'].map((category, i) => save(i + 1, { category }));
+  assert.deepEqual(picksFrom(saves, 1).map((one) => one.category), ['RECIPE']);
+});
+
 test('a week starts on Monday', () => {
   assert.equal(thisWeek(new Date(2026, 11, 21, 0, 5)), thisWeek(new Date(2026, 11, 27, 23, 55)));
   assert.equal(thisWeek(new Date(2026, 11, 28, 0, 5)), thisWeek(new Date(2026, 11, 27, 23, 55)) + 1);

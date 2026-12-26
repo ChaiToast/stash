@@ -2,7 +2,7 @@
 
 const FLOOR = 0.6;
 
-export const CATEGORIES = ['RECIPE', 'WORKOUT', 'BOOK', 'MOVIE', 'SHOW', 'LIFE_ADVICE', 'HOOK', 'TOOL', 'REPO', 'JOB', 'PRODUCT', 'TRAVEL', 'AESTHETIC', 'UNCATEGORIZED'];
+export const CATEGORIES = ['RECIPE', 'WORKOUT', 'BOOK', 'MOVIE', 'SHOW', 'LIFE_ADVICE', 'HOOK', 'TOOL', 'REPO', 'JOB', 'PRODUCT', 'TRAVEL', 'AESTHETIC', 'MUSIC', 'NEWS', 'PHOTO', 'FUNNY', 'UNCATEGORIZED'];
 
 export const SCHEMA = {
   type: 'object',
@@ -26,7 +26,9 @@ REPO code repositories and developer libraries.
 JOB job ads, internships, grants, open calls.
 PRODUCT physical things to buy, skincare, gadgets. TRAVEL places and itineraries.
 AESTHETIC outfits, interiors, colour palettes, visual inspiration.
-UNCATEGORIZED jokes, memes, or too little information.
+MUSIC songs, playlists, singers, bands, dance. NEWS news, politics, science news, sport.
+FUNNY memes, jokes, comedy. PHOTO photos of people and moments: friends, graduations, weddings, teams.
+UNCATEGORIZED too little information.
 confidence is 0 to 1.
 title is max 90 characters and useful in a library ("High-protein paneer bhurji", not "Saved post").
 summary is one sentence, max 200 characters, only facts in the text.

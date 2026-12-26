@@ -23,7 +23,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LOOK = path.join(HERE, '../engine/public'); // the same labels, type and colours as the library at home
 const MAX_BODY = 2_000_000;
 const COOKIE = 'stash_online';
-const NAMES = { RECIPE: 'Recipes', WORKOUT: 'Workouts', BOOK: 'Books', MOVIE: 'Films', SHOW: 'Shows', LIFE_ADVICE: 'Advice', HOOK: 'Hooks and ideas', TOOL: 'Tools and how-tos', REPO: 'GitHub repos', JOB: 'Jobs', PRODUCT: 'Things to buy', TRAVEL: 'Places', AESTHETIC: 'Style and looks', UNCATEGORIZED: 'Unsorted' };
+const NAMES = { RECIPE: 'Recipes', WORKOUT: 'Workouts', BOOK: 'Books', MOVIE: 'Films', SHOW: 'Shows', LIFE_ADVICE: 'Advice', HOOK: 'Hooks and ideas', TOOL: 'Tools and how-tos', REPO: 'GitHub repos', JOB: 'Jobs', PRODUCT: 'Things to buy', TRAVEL: 'Places', AESTHETIC: 'Style and looks', MUSIC: 'Music and dance', NEWS: 'News and sport', PHOTO: 'Photos and moments', FUNNY: 'Funny', UNCATEGORIZED: 'Unsorted' };
 
 const FILES = {
   '/': [HERE, 'public/index.html', 'text/html'], '/app.js': [HERE, 'public/app.js', 'text/javascript'],

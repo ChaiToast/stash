@@ -25,6 +25,10 @@ export const KINDS = {
   PRODUCT: { name: 'Things to buy', one: 'Thing to buy', ground: GREEN, accent: PINK, art: '<path class="k" d="M34 42V31c0-20 32-20 32 0v11h-6V31c0-12-20-12-20 0v11z"/><path class="a" d="M22 38h56l6 46H16z"/><path class="w" d="M50 74L36 61c-5-9 9-14 14-5 5-9 19-4 14 5z"/>' },
   TRAVEL: { name: 'Places', one: 'Place', ground: BLUE, accent: RED, art: '<path class="k" d="M48 12h4v54h-4z"/><path class="w" d="M46 18v42H18c14-10 23-24 28-42z"/><path class="a" d="M54 24c4 16 13 28 28 36H54z"/><path class="y" d="M14 65h72c-4 11-11 16-20 16H34c-9 0-16-5-20-16z"/><path class="w" d="M10 84c10-6 14 4 27 0s16-4 26 0 17 6 27 0v5H10z"/>' },
   AESTHETIC: { name: 'Style and looks', one: 'Look', ground: PINK, accent: RED, art: '<path class="k" d="M48 54h4v34h-4z"/><path class="t" d="M50 80c-4-14-15-16-26-14 4 13 14 18 26 14zM50 74c4-12 14-14 24-12-4 11-13 16-24 12z"/><path class="a" d="M50 14c9 0 12 9 9 15 7-2 15 3 14 11s-10 10-15 6c1 7-3 13-8 13s-9-6-8-13c-5 4-14 2-15-6s7-13 14-11c-3-6 0-15 9-15z"/><circle class="y" cx="50" cy="38" r="8"/>' },
+  MUSIC: { name: 'Music and dance', one: 'Music', ground: RED, accent: SKY, art: '<path class="a" d="M20 30c20-14 42-16 60-10L58 46c-12-6-24-9-38-16z"/><path class="k" d="M54 40h7v24h-7z"/><rect class="w" x="22" y="66" width="56" height="16" rx="3"/><ellipse class="k" cx="50" cy="65" rx="25" ry="6"/><circle class="y" cx="50" cy="64" r="3"/><path class="k" d="M26 82h8v5h-8zM66 82h8v5h-8z"/>' },
+  NEWS: { name: 'News and sport', one: 'News', ground: TEAL, accent: YELLOW, art: '<path class="a" d="M26 20h58v60H26z"/><path class="w" d="M16 28h58v54H22c-4 0-6-3-6-6z"/><path class="k" d="M23 36h44v9H23zM23 52h19v4H23zM23 60h19v4H23zM23 68h19v4H23z"/><path class="a" d="M47 52h20v20H47z"/>' },
+  PHOTO: { name: 'Photos and moments', one: 'Photo', ground: GREEN, accent: ORANGE, art: '<path class="k" d="M36 24h28l5 12H31z"/><rect class="a" x="14" y="34" width="72" height="46" rx="6"/><path class="w" d="M14 46h72v8H14z"/><circle class="k" cx="50" cy="57" r="18"/><circle class="w" cx="50" cy="57" r="12"/><circle class="k" cx="50" cy="57" r="7"/><circle class="w" cx="47" cy="54" r="2.500"/><circle class="y" cx="76" cy="41" r="3.500"/>' },
+  FUNNY: { name: 'Funny', one: 'Funny', ground: SKY, accent: YELLOW, art: '<circle class="a" cx="50" cy="52" r="33"/><path class="k" d="M27 46c2-10 14-10 16 0h-5c-1-4-5-4-6 0zM57 46c2-10 14-10 16 0h-5c-1-4-5-4-6 0z"/><path class="k" d="M27 54h46c0 14-10 24-23 24S27 68 27 54z"/><path class="w" d="M32 54h36v7H32z"/><path class="r" d="M37 73c6-8 20-8 26 0-8 7-18 7-26 0z"/>' },
   UNCATEGORIZED: { name: 'Unsorted', one: 'Unsorted', ground: '#b9d6cf', accent: TEAL, art: '<path class="a" d="M18 36l32-14 32 14v36L50 86 18 72z"/><path class="w" d="M18 36l32 14 32-14-32-14z"/><path class="k" d="M48 50h4v36h-4z"/>' },
   PENDING: { name: 'Being sorted', one: 'Being sorted', ground: '#b9d6cf', accent: RED, art: '<path class="w" d="M46 40h8v46h-8z"/><path class="a" d="M50 14c14 12 16 32 0 32s-14-20 0-32z"/><path class="y" d="M50 26c7 7 7 16 0 16s-7-9 0-16z"/>' },
 };
@@ -35,7 +39,7 @@ const BURNT = `<g transform="translate(50 50) rotate(52)"><path fill="#fff" d="M
 
 export function labelSvg(kind, used = false) {
   const k = KINDS[kind] || KINDS.UNCATEGORIZED;
-  const css = { a: k.accent, w: '#fff', k: k.ground === INK ? '#fff' : INK, g: k.ground, y: YELLOW, t: TEAL };
+  const css = { a: k.accent, w: '#fff', k: k.ground === INK ? '#fff' : INK, g: k.ground, y: YELLOW, t: TEAL, r: RED };
   const art = k.art.replace(/class="(\w)"/g, (_, c) => `fill="${css[c]}"`);
   return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path fill="${k.ground}" d="M0 0h100v100H0z"/><path fill="none" stroke="${k.ground === YELLOW || k.ground === SKY || k.ground === '#b9d6cf' ? INK : '#fff'}" stroke-width="1.500" d="M5 5h90v90H5z"/>${art}${used ? BURNT : ''}</svg>`;
 }

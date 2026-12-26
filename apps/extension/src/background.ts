@@ -13,7 +13,7 @@ import {
   type ReadRequest,
   type SiteState,
 } from "./lib/constants";
-import { accountName, listOf, missedSome, SITE_IDS, SITES, type SiteId } from "./lib/sites";
+import { accountName, isPostOf, listOf, missedSome, SITE_IDS, SITES, type SiteId } from "./lib/sites";
 import { thisWeek } from "./lib/picks";
 import { add, addPictures, arrange, erase, prunePictures, tally, withoutPicture } from "./lib/shelf";
 import { getStorage, patchSite, patchStorage } from "./lib/storage";
@@ -438,16 +438,6 @@ async function pageRead(message: Extract<Message, { type: "PAGE_READ" }>, job: J
     const { dashboardUrl } = await getStorage();
     const url = STORE ? chrome.runtime.getURL("library.html") : `${dashboardUrl}/#library`;
     await chrome.tabs.update(job.tabId, { url }).catch(() => {});
-  }
-}
-
-/** Only posts of the site being read are taken from its page. */
-function isPostOf(site: SiteId, address: string): boolean {
-  try {
-    const { origin, pathname } = new URL(address);
-    return origin === new URL(SITES[site].home).origin && /\/(p|reel|status)\/[\w-]+/.test(pathname);
-  } catch {
-    return false;
   }
 }
 

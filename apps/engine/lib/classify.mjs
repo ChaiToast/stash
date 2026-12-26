@@ -11,7 +11,7 @@
 
 import { setImmediate as breathe } from 'node:timers/promises';
 
-import { applyClassification, describePost, logRun, pendingPosts, rereadPosts, wordSorted } from './db.mjs';
+import { applyClassification, db, describePost, logRun, meta, pendingPosts, rereadPosts, wordSorted } from './db.mjs';
 import { describePage } from './fetchpage.mjs';
 import { githubRepo, siteOf } from './url.mjs';
 import { kindOf, plainText, titleOf } from './words.mjs';
@@ -32,7 +32,8 @@ const CONFIDENCE_FLOOR = 0.6;
 export const CATEGORIES = [
   'RECIPE', 'WORKOUT', 'BOOK', 'MOVIE', 'SHOW',
   'LIFE_ADVICE', 'HOOK', 'TOOL', 'REPO', 'JOB',
-  'PRODUCT', 'TRAVEL', 'AESTHETIC', 'UNCATEGORIZED',
+  'PRODUCT', 'TRAVEL', 'AESTHETIC',
+  'MUSIC', 'NEWS', 'PHOTO', 'FUNNY', 'UNCATEGORIZED',
 ];
 
 const SCHEMA = {
@@ -70,7 +71,9 @@ REPO code repositories and developer libraries.
 JOB job ads, internships, grants, open calls.
 PRODUCT physical things to buy, skincare, gadgets. TRAVEL places and itineraries.
 AESTHETIC outfits, interiors, colour palettes, visual inspiration.
-UNCATEGORIZED jokes, memes, or too little information.
+MUSIC songs, playlists, singers, bands, dance. NEWS news, politics, science news, sport.
+FUNNY memes, jokes, comedy. PHOTO photos of people and moments: friends, graduations, weddings, teams.
+UNCATEGORIZED too little information.
 confidence is 0 to 1. Use UNCATEGORIZED below ${CONFIDENCE_FLOOR}.
 title is max 90 characters and useful in a library ("High-protein paneer bhurji", not "Saved post").
 summary is one sentence, max 200 characters, only facts in the text.
@@ -102,9 +105,10 @@ export async function modelReady() {
 
 /** No AI: the kind and the title come from the text, and there is no next step to offer. */
 function sortByWords(post) {
-  const text = plainText(post.caption || post.image_alt);
-  const category = kindOf(post.ig_url, text);
-  const title = titleOf(post.ig_url, text, post.source_account || null);
+  const words = post.caption || post.image_alt;
+  const text = plainText(words);
+  const category = kindOf(post.ig_url, words || '');
+  const title = titleOf(post.ig_url, words || '', post.source_account || null);
   const rest = text.startsWith(title) ? text.slice(title.length).replace(/^[\s\p{P}]+/u, '') : text;
   return {
     id: post.id,
@@ -115,6 +119,23 @@ function sortByWords(post) {
     tags: [],
     data: { actionable: true, by: 'words' },
   };
+}
+
+/** Goes up when the rules in words.mjs learn new kinds. */
+const RULES = '2';
+
+/** Once after such an update: another try for what was left unsorted. What a person moved has confidence 1 and stays. */
+export function sortAgain() {
+  if (meta('sorted_with') === RULES) return 0;
+  const left = db.prepare("SELECT id, ig_url, COALESCE(NULLIF(caption, ''), image_alt, '') AS words FROM posts WHERE category = 'UNCATEGORIZED' AND confidence < 1").all();
+  const move = db.prepare("UPDATE posts SET category = ?, error = NULL WHERE id = ? AND category = 'UNCATEGORIZED' AND confidence < 1");
+  let moved = 0;
+  for (const post of left) {
+    const category = kindOf(post.ig_url, post.words);
+    if (category !== 'UNCATEGORIZED') moved += Number(move.run(category, post.id).changes);
+  }
+  meta('sorted_with', RULES);
+  return moved;
 }
 
 /** Ollama itself is the problem, not these posts. */
@@ -182,12 +203,14 @@ async function classifyBatch(posts) {
 
     const confidence = clamp(item.confidence);
     const repo = githubRepo(post.ig_url);
-    const category = CATEGORIES.includes(item.category) ? item.category : 'UNCATEGORIZED';
+    const chosen = CATEGORIES.includes(item.category) && confidence >= CONFIDENCE_FLOOR ? item.category : 'UNCATEGORIZED';
+    // Where the model gives up, the words may still say it.
+    const category = chosen === 'UNCATEGORIZED' ? kindOf(post.ig_url, post.caption || post.image_alt || '') : chosen;
 
     return {
       id: post.id,
       // The link settles it for repositories; no need to trust a guess.
-      category: repo ? 'REPO' : confidence < CONFIDENCE_FLOOR ? 'UNCATEGORIZED' : category,
+      category: repo ? 'REPO' : category,
       confidence: repo ? 1 : confidence,
       title: String(item.title || 'Untitled save').slice(0, 120),
       summary: String(item.summary || '').slice(0, 400),

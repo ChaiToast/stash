@@ -23,6 +23,7 @@ const VERB = {
   PRODUCT: { kind: 'try', verb: 'Try' },
   TRAVEL: { kind: 'plan', verb: 'Plan' },
   AESTHETIC: { kind: 'make', verb: 'Recreate' },
+  MUSIC: { kind: 'listen', verb: 'Listen to' },
 };
 
 export function isoWeek(date = new Date()) {
@@ -220,7 +221,7 @@ export function buildPlan({ force = false } = {}) {
     const skip = picked.map((p) => p.post.id);
     const post = db.prepare(`
       SELECT * FROM posts
-      WHERE status = 'new' AND category NOT IN ('PENDING', 'UNCATEGORIZED')
+      WHERE status = 'new' AND category NOT IN ('PENDING', 'UNCATEGORIZED', 'FUNNY', 'NEWS', 'PHOTO')
         AND COALESCE(json_extract(data, '$.actionable'), 1) = 1
         AND id NOT IN (SELECT COALESCE(post_id, -1) FROM actions WHERE week = ?)
         AND id NOT IN (${skip.map(() => '?').join(',') || '-1'})

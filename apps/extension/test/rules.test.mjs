@@ -9,7 +9,8 @@ test('clear posts are sorted by their words, unclear ones are left alone', () =>
     RECIPE: 'Lentil soup. Ingredients: 1 onion, 1 tbsp cumin.', WORKOUT: '3 dumbbell exercises, 3 sets of 10 reps',
     JOB: 'We’re hiring! Junior illustrator, remote.', TRAVEL: 'Three days in Lisbon: a simple itinerary', HOOK: '3 hooks for your next reel',
     BOOK: 'A reading list for winter', MOVIE: 'Movies to watch tonight', SHOW: 'Best K-dramas, season 2', TOOL: 'A Photoshop tutorial',
-    PRODUCT: 'Skincare worth the price', AESTHETIC: 'Outfit ideas for autumn', LIFE_ADVICE: 'Habits for ADHD brains', UNCATEGORIZED: 'My cat has opinions',
+    PRODUCT: 'Skincare worth the price', AESTHETIC: 'Outfit ideas for autumn', LIFE_ADVICE: 'Habits for ADHD brains',
+    MUSIC: 'New song out now, listen on Spotify', NEWS: 'Breaking news: the election results are in', FUNNY: 'When the printer hears you are late 😂😂', PHOTO: 'Graduation day with my best friends', UNCATEGORIZED: 'My cat has opinions',
   };
   for (const [kind, words] of Object.entries(cases)) assert.equal(kindOf(IG, words), kind, words);
   assert.equal(kindOf('https://github.com/owner/thing', ''), 'REPO');
@@ -18,7 +19,8 @@ test('clear posts are sorted by their words, unclear ones are left alone', () =>
   assert.equal(kindOf(IG, 'thrift flip! #sewinginspo #thriftflip #mensfashiontips'), 'AESTHETIC');
   assert.equal(kindOf(IG, 'Egg Butter Masala #reels #eggcurry #eggrecipes'), 'RECIPE');
   assert.equal(kindOf(IG, 'Crispy balls, 𝐅𝐔𝐋𝐋 𝐑𝐄𝐂𝐈𝐏𝐄 below'), 'RECIPE');
-  assert.equal(kindOf(IG, 'so funny #fyp #explorepage #reels #viral_'), 'UNCATEGORIZED');
+  assert.equal(kindOf(IG, 'so funny #fyp #explorepage #reels #viral_'), 'FUNNY');
+  assert.equal(kindOf(IG, 'so nice #fyp #explorepage #reels #viral_'), 'UNCATEGORIZED');
   assert.equal(kindOf(IG, 'the gymnasium recipeless bookshelf'), 'UNCATEGORIZED', 'only whole words count');
 });
 
@@ -39,4 +41,13 @@ test('Instagram’s own description is taken off', () => {
   assert.equal(plainText("Photo by A B on May 1, 2026. May be an image of text that says 'Open call'."), 'Open call');
   assert.equal(plainText('Photo by A B on May 1, 2026.'), '');
   assert.equal(plainText('Photo by a friend'), 'Photo by a friend');
+});
+
+test('a photo that comes with nothing but a name is a photo of a moment, or of a thing from a shop', () => {
+  const photo = 'Photo by Asha Rao on May 1, 2026.';
+  assert.equal(kindOf(IG, photo), 'PHOTO');
+  assert.equal(titleOf(IG, photo, null), 'Photo by Asha Rao');
+  assert.equal(kindOf(IG, 'Photo by Asha Rao in Lisbon, Portugal.'), 'PHOTO');
+  assert.equal(kindOf(IG, 'Photo by Oak Street Clothing on May 1, 2026.'), 'PRODUCT');
+  assert.equal(kindOf(IG, "Photo by Asha Rao on May 1, 2026. May be an image of text that says 'Lentil soup recipe'."), 'RECIPE', 'words in the picture count for more');
 });

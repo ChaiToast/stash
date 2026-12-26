@@ -10,7 +10,7 @@ const built = {};
 async function script(name, store) {
   built[name + store] ??= esbuild.build({
     entryPoints: [fileURLToPath(new URL(`../src/${name}.ts`, import.meta.url))],
-    bundle: true, write: false, format: 'iife', target: 'chrome120', define: { STORE: String(store) }, logLevel: 'silent',
+    bundle: true, write: false, format: 'iife', target: 'chrome120', define: { STORE: String(store), WEB: 'false', APP: '""', BUTTON: '1' }, logLevel: 'silent',
   }).then((result) => result.outputFiles[0].text);
   return built[name + store];
 }

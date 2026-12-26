@@ -122,7 +122,7 @@ export function openStore(dir) {
     /** Three to start with: jobs first because they close, then one of each kind, newest first. */
     picks(person) {
       const ready = sql(`SELECT id, kind, url, caption, category, title, summary, next_step, status, created_at FROM posts
-        WHERE person_id = ? AND status = 'new' AND next_step != '' AND category NOT IN ('PENDING', 'UNCATEGORIZED')
+        WHERE person_id = ? AND status = 'new' AND next_step != '' AND category NOT IN ('PENDING', 'UNCATEGORIZED', 'FUNNY', 'NEWS', 'PHOTO')
         ORDER BY category = 'JOB' DESC, id DESC LIMIT 200`).all(person);
       const kinds = new Set();
       const varied = ready.filter((p) => !kinds.has(p.category) && kinds.add(p.category));

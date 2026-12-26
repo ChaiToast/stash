@@ -65,6 +65,8 @@ export type ExtensionStorage = {
   seenWeek: number | null;
   /** Store version: a card has been made, so the other colours are there, and the one in use. */
   cardColour?: string;
+  /** The sorting rules this library was last gone over with. */
+  sortedWith?: number;
   supabaseUrl?: string | null;
   supabaseAccessToken?: string | null;
   userId?: string | null;

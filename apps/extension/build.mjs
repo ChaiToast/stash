@@ -9,7 +9,10 @@ const store = process.argv.includes("--store");
 const distDir = join(__dirname, store ? "dist-store" : "dist");
 const watch = process.argv.includes("--watch");
 
-const define = { STORE: String(store) };
+// The version with nothing to install: a web page, and a button for the bookmarks bar that has the reader in it.
+const web = process.argv.includes("--web");
+const APP = process.env.STASH_APP || "https://chaitoast.github.io/stash/app/";
+const define = { STORE: String(store || web), WEB: String(web), APP: JSON.stringify(APP), BUTTON: "1" };
 
 function copyStaticAssets() {
   if (store) rmSync(distDir, { recursive: true, force: true });
@@ -78,7 +81,44 @@ const buildOptions = {
   define,
 };
 
+/** npm run build:web → docs/app/, which GitHub Pages serves as it is. */
+async function buildWeb() {
+  const out = process.env.STASH_OUT || join(__dirname, "../../docs/app");
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(join(out, "fonts"), { recursive: true });
+  const options = { bundle: true, format: "esm", target: "chrome120", minifySyntax: true, logLevel: "info", define: { ...define, chrome: "stashChrome" } };
+  await esbuild.build({ ...options, outdir: out, entryPoints: { library: join(__dirname, "src/web/library.ts"), read: join(__dirname, "src/web/read.ts") } });
+  const button = await esbuild.build({ ...options, format: "iife", minify: true, write: false, entryPoints: [join(__dirname, "src/web/button.ts")] });
+  const href = `javascript:${encodeURIComponent(button.outputFiles[0].text.trim())}`;
+
+  // The same promise as in the extension, held up by the browser: no request can leave these pages.
+  const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />`;
+  let page = readFileSync(join(__dirname, "src/library.html"), "utf8");
+  const put = (from, to) => {
+    if (!page.includes(from)) throw new Error(`library.html no longer has: ${from}`);
+    page = page.replace(from, () => to);
+  };
+  put('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    ${policy}`);
+  put('href="icons/icon48.png"', 'href="../icon.png"');
+  put('<link rel="stylesheet" href="library.css" />', '<link rel="stylesheet" href="library.css" />\n    <link rel="stylesheet" href="web.css" />');
+  put('href="popup.html">Automatic saves', 'href="#add">Add saves');
+  put('<div id="app" hidden>', `${readFileSync(join(__dirname, "src/web/add.html"), "utf8").replace("BUTTON_HREF", () => href)}      <div id="app" hidden>`);
+  put("Removing STASH from Chrome deletes it, so save a copy first if you want to keep it.", "Clearing your browsing data deletes it, so save a copy now and then.");
+  put("automatic saves are turned off, and STASH gives up its access to Instagram and X.", "and STASH forgets which accounts it read.");
+  writeFileSync(join(out, "index.html"), page);
+  writeFileSync(join(out, "read.html"), readFileSync(join(__dirname, "src/web/read.html"), "utf8").replace("POLICY", () => policy));
+  cpSync(join(__dirname, "src/library.css"), join(out, "library.css"));
+  cpSync(join(__dirname, "src/web/web.css"), join(out, "web.css"));
+  cpSync(join(__dirname, "../engine/public/style.css"), join(out, "style.css"));
+  cpSync(join(__dirname, "../online/public/online.css"), join(out, "online.css"));
+  for (const file of ["anek-latin-latin.woff2", "anek-latin-latin-ext.woff2"]) cpSync(join(__dirname, "../engine/public/fonts", file), join(out, "fonts", file));
+  for (const file of ["shrikhand-400-latin.woff2", "OFL.txt"]) cpSync(join(__dirname, "../../docs/fonts", file), join(out, "fonts", file));
+  console.log(`Web version built to ${out}. The button is ${href.length} characters.`);
+}
+
 async function build() {
+  if (web) return buildWeb();
   copyStaticAssets();
 
   if (watch) {

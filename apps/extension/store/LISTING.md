@@ -27,7 +27,7 @@ Turn on Instagram, X or both. STASH opens your Saved or Bookmarks page and reads
 
 After that, save the way you always have, on your phone or your computer. Whenever Chrome is open, STASH looks for new saves every half hour in a background tab.
 
-Your library sorts them into recipes, workouts, books, jobs, places and more. Every Monday it picks three to come back to, and one of them comes from the older half of your library.
+Your library sorts them into recipes, workouts, books, jobs, places, music, news and more. Every Monday it picks three to come back to, and one of them comes from the older half of your library.
 
 Found something on another site? Press "Save this page" and it goes in the same library.
 

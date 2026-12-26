@@ -13,6 +13,7 @@
     "extension:package": "npm run package --workspace=@stash/extension",
     "extension:store": "npm run package:store --workspace @stash/extension",
     "extension:download": "npm run package:download --workspace @stash/extension",
+    "web:build": "npm run build:web --workspace @stash/extension",
     "dev": "turbo dev",
     "build": "turbo build",
     "lint": "turbo lint",

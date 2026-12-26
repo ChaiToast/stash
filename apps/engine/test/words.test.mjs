@@ -18,6 +18,7 @@ let ollama;
 /** What the stand-in for Ollama does: null is "not installed". */
 let mode = null;
 let asked = 0;
+let start;
 
 const post = (code) => `https://www.instagram.com/p/${code.padEnd(11, 'x')}/`;
 const api = async (address, body) => (await fetch(`http://127.0.0.1:${home}${address}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
@@ -45,10 +46,11 @@ before(async () => {
     const posts = JSON.parse(JSON.parse(raw).prompt.split('\n').slice(1).join('\n'));
     return res.end(JSON.stringify({ response: JSON.stringify({ results: posts.map((p) => ({ index: p.index, category: 'BOOK', confidence: 0.95, title: 'By the AI', summary: 'S', tags: [], next_step: 'Read page one', actionable: true })) }) }));
   }).listen(model, '127.0.0.1');
-  engine = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], {
+  start = () => { engine = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], {
     env: { ...process.env, PORT: home, STASH_PHONE_PORT: door, STASH_DATA: dir, STASH_INBOX: path.join(dir, 'inbox.txt'), OLLAMA_HOST: `http://127.0.0.1:${model}`, HOST: '127.0.0.1', STASH_TOKEN: '', STASH_MODEL: '' },
     stdio: 'ignore',
-  });
+  }); };
+  start();
   await until(() => api('/api/health').then(() => true, () => false), 'the engine to start');
 });
 after(() => { engine.kill(); ollama.closeAllConnections(); ollama.close(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -116,4 +118,28 @@ test('an answer that makes no sense leaves the words standing, and ends', async 
   await run();
   assert.equal((await all())[post('odd')].category, 'RECIPE');
   assert.equal((await api('/api/stats')).byWords, 0);
+});
+
+test('after an update that knows more kinds, what was unsorted gets another try, once', async () => {
+  mode = null;
+  await save(['song', 'New song out now, listen on Spotify'], ['kept', 'Brand new single, listen on Spotify']);
+  const was = await all();
+  await api(`/api/posts/${was[post('kept')].id}`, { category: 'UNCATEGORIZED' });
+  const restart = async (change) => {
+    engine.kill();
+    await new Promise((r) => { engine.once('exit', r); });
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(dir, 'stash.db'));
+    db.exec(change);
+    db.close();
+    start();
+    await until(() => api('/api/health').then(() => true, () => false), 'the engine to start again');
+  };
+  const old = `UPDATE posts SET category = 'UNCATEGORIZED', confidence = 0.2 WHERE ig_url = '${post('song')}';`;
+  await restart(`${old} DELETE FROM meta WHERE key = 'sorted_with';`);
+  const now = await all();
+  assert.equal(now[post('song')].category, 'MUSIC');
+  assert.equal(now[post('kept')].category, 'UNCATEGORIZED', 'a person put it there');
+  await restart(old);
+  assert.equal((await all())[post('song')].category, 'UNCATEGORIZED', 'only once');
 });

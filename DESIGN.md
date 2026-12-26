@@ -161,7 +161,7 @@ Both surfaces draw the same labels, matches and striker strip. They differ in vo
 
 **Key Characteristics:**
 - Flat colour and drawn shapes; depth comes from one shape overlapping another.
-- Thirteen sorted kinds, each with its own label, plus one for unsorted and one for waiting.
+- Seventeen sorted kinds, each with its own label, plus one for unsorted and one for waiting.
 - Match red for the main action, chrome yellow for the current selection.
 - Used is shown by a burnt match, and said in words.
 - One save at a time in This week; plain ruled rows in the Library.
@@ -220,10 +220,14 @@ Labels keep the same colours in light and dark mode. The palette lives in `label
 | `PRODUCT` | Things to buy | Green #2f7d3b | Pink | Shopping bag |
 | `TRAVEL` | Places | Blue #1f4fa8 | Red | Sailing boat |
 | `AESTHETIC` | Style and looks | Pink #f26a9b | Red | Flower |
+| `MUSIC` | Music and dance | Red #d3222f | Sky | Gramophone |
+| `NEWS` | News and sport | Teal #00716a | Yellow | Newspaper |
+| `PHOTO` | Photos and moments | Green #2f7d3b | Orange | Camera |
+| `FUNNY` | Funny | Sky #8fd3e8 | Yellow | Laughing face |
 | `UNCATEGORIZED` | Unsorted | Pale mint #b9d6cf | Teal | Closed box |
 | `PENDING` | Being sorted | Pale mint #b9d6cf | Red | Lit match |
 
-The last two are states of sorting, not kinds. The landing page shows the thirteen kinds and leaves these two out.
+The last two are states of sorting, not kinds. The landing page shows thirteen of the kinds and leaves these two out.
 
 ### Named Rules
 

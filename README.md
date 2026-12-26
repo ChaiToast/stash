@@ -5,8 +5,9 @@ STASH sorts it, says what to do first, and brings back a few each week.
 
 One Node process, one SQLite file and, if you want it, one local AI model. No account, no API key, no per-post cost.
 
-**Only want to use it?** [Get STASH for Chrome](https://chaitoast.github.io/stash/install.html). It takes four steps, each with
-a short film. That version keeps your library in the browser and needs nothing else.
+**Only want to use it?** [Open STASH](https://chaitoast.github.io/stash/app/) and drag its button to your bookmarks bar.
+There is nothing to install. The [Chrome extension](https://chaitoast.github.io/stash/install.html) does the same and also checks
+for new saves by itself. Both keep your library in the browser and need nothing else.
 
 The rest of this page is about the version that runs on your own computer, with a library you can open on your phone.
 
@@ -180,7 +181,8 @@ npm install
 npm run extension:build     # apps/extension/dist, for Load unpacked
 npm run extension:package   # apps/extension/stash-extension.zip, for a release
 npm run extension:store     # the version that needs no engine, for the Chrome Web Store
-npm run extension:download  # the same, for docs/install.html: docs/stash-for-chrome.zip
+npm run web:build           # the version with nothing to install: docs/app
+npm run extension:download  # the store version, for docs/install.html: docs/stash-for-chrome.zip
 ```
 
 The engine URL defaults to `http://127.0.0.1:3031`; the user ID and token are only needed if you
@@ -244,10 +246,13 @@ On an M4 Mac with 16 GB RAM, using made-up captions and stand-in Instagram and X
   file, malformed requests and the block on private addresses. Offline use and Android sharing were
   checked in a simulated phone browser.
 
-Not yet tested: automatic saves on a real signed-in Instagram or X account, sharing from a real iPhone or Android phone, and the Tailscale route.
+The script that reads the page has been run on a real signed-in Instagram account: 1,317 saves in five minutes, in
+order, with 1,309 pictures.
+
+Not yet tested: the whole extension on a real account, anything on a real X account, sharing from a real iPhone or Android phone, and the Tailscale route.
 
 The store version read a real library of 1,312 saves, copied from the engine onto a stand-in Instagram page, in
-about a minute. Its word rules sorted half of them. Where both chose a kind, the rules and the AI agreed on 73% of
+about a minute. Its word rules now sort about three out of four. Where both chose a kind, the rules and the AI agreed on 73% of
 the half that was not used for tuning.
 
 ---

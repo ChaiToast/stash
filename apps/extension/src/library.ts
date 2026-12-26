@@ -6,7 +6,7 @@ import { fromCsv } from "./lib/copy";
 import type { Kind } from "./lib/rules";
 import { SITE_IDS, SITES, type SiteId } from "./lib/sites";
 import { getStorage, goToReader, patchStorage } from "./lib/storage";
-import { asCsv, bringBack, change, library, tally, type Save, type View } from "./lib/shelf";
+import { asCsv, bringBack, change, library, sortAgain, tally, type Save, type View } from "./lib/shelf";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -35,8 +35,10 @@ async function notice(): Promise<Notice | null> {
   const half = SITE_IDS.find((id: SiteId) => sites[id].on && sites[id].status === "unfinished");
   return half
     ? {
-        says: `Reading ${SITES[half].name} stopped before the end. Older saves are missing.`,
-        button: "Finish reading",
+        says: WEB
+          ? `Not every ${SITES[half].name} save is here yet. Open your ${SITES[half].list} page and press the STASH button until it says Done.`
+          : `Reading ${SITES[half].name} stopped before the end. Older saves are missing.`,
+        button: WEB ? `Open ${SITES[half].name}` : "Finish reading",
         press: () => chrome.runtime.sendMessage({ type: "READ_ALL", site: half }),
       }
     : null;
@@ -52,9 +54,23 @@ async function showNotice(): Promise<void> {
   if (now) $("reading-do").textContent = now.button;
 }
 $("reading-do").addEventListener("click", () => void press?.());
+let again: ReturnType<typeof setTimeout> | undefined;
 chrome.storage.onChanged.addListener((_changes, area) => {
-  if (area === "local") void showNotice();
+  if (area !== "local") return;
+  void showNotice();
+  // The page of the version without an extension is often open while its small window reads.
+  if (WEB) {
+    clearTimeout(again);
+    again = setTimeout(() => void load(), 1000);
+  }
 });
+
+/** Goes up when the rules learn new kinds, so that a library from before gets them too. */
+const SORTER = 2;
+if ((await getStorage()).sortedWith !== SORTER) {
+  await sortAgain();
+  await patchStorage({ sortedWith: SORTER });
+}
 
 let anyOn = false;
 const { load } = shelf({
@@ -75,14 +91,14 @@ const { load } = shelf({
     get empty() {
       return anyOn
         ? "Saves appear here as STASH reads them."
-        : "Open Automatic saves above, turn on Instagram or X, and your saves come in by themselves.";
+        : WEB ? "Press the STASH button on your Instagram or X page, and your saves appear here." : "Open Automatic saves above, turn on Instagram or X, and your saves come in by themselves.";
     },
     given: "What it says",
     open: (save: Save) => (SITE_NAMES[siteOf(save.url)] ? `Open on ${SITE_NAMES[siteOf(save.url)]}` : `Open ${siteOf(save.url)}`),
-    where: (save: Save) => (save.caption ? "" : "This post came without any text, so STASH can't tell what it is. Open it to see."),
+    where: (save: Save) => (save.caption ? "" : "This post came without any text. Open it to see what it is."),
   },
   onClosed(why: string) {
-    $("closed-why").textContent = `${why} Restart Chrome and try again.`;
+    $("closed-why").textContent = `${why} Restart ${WEB ? "the browser" : "Chrome"} and try again.`;
   },
   onErased() {
     toast("Everything is deleted.");

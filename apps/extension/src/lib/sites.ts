@@ -70,3 +70,13 @@ export function collectionFromPath(pathname: string): string | null {
 export function missedSome(result: { inserted: number; deduped: number }): boolean {
   return result.inserted > 0 && result.deduped === 0;
 }
+
+/** Only posts of the site being read are taken from its page. */
+export function isPostOf(site: SiteId, address: string): boolean {
+  try {
+    const { origin, pathname } = new URL(address);
+    return origin === new URL(SITES[site].home).origin && /\/(p|reel|status)\/[\w-]+/.test(pathname);
+  } catch {
+    return false;
+  }
+}

@@ -10,6 +10,7 @@ const H = 1200;
 /** Short enough to stand under a label at one size. */
 const SHORT: Partial<Record<Kind, string>> = {
   TOOL: "tools", AESTHETIC: "looks", PRODUCT: "to buy", REPO: "repos", HOOK: "hooks", LIFE_ADVICE: "advice",
+  MUSIC: "music", NEWS: "news", PHOTO: "photos",
 };
 const INK = "#06282a";
 /** Red is everyone's. The others come as a thank-you with the first card someone makes. */

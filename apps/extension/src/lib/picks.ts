@@ -33,10 +33,13 @@ export function postedAt(url: string): number | null {
 const JOB_OPEN = 60 * 86_400_000;
 const closed = (save: Save, now: number) => save.category === "JOB" && now - (postedAt(save.url) ?? now) > JOB_OPEN;
 
+/** Nothing to do with these but look at them again. */
+const NOT_A_PICK = ["UNCATEGORIZED", "FUNNY", "NEWS", "PHOTO"];
+
 /** One from the older half, which is what people forget, then different kinds. */
 export function picksFrom(saves: Save[], week: number, now = Date.now()): Save[] {
   const ready = saves
-    .filter((save) => save.status === "new" && save.category !== "UNCATEGORIZED" && save.caption && !closed(save, now))
+    .filter((save) => save.status === "new" && !NOT_A_PICK.includes(save.category) && save.caption && !closed(save, now))
     .sort((a, b) => byPlace(b, a));
   const older = new Set(ready.slice(0, Math.floor(ready.length / 2)).map((save) => save.id));
   const mixed = [...ready].sort((a, b) => mix(a.id, week) - mix(b.id, week));

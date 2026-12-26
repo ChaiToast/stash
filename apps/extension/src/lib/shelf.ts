@@ -7,7 +7,7 @@ import type { Picture } from "./constants";
 import { MAX_TEXT, toCsv } from "./copy";
 import { picksFrom, thisWeek } from "./picks";
 import { byPlace, inOrderOf, onTop, placeOf } from "./place";
-import { kindOf, plainText, titleOf, type Kind } from "./rules";
+import { kindOf, photoBy, plainText, titleOf, type Kind } from "./rules";
 
 export type Save = {
   id: number;
@@ -97,18 +97,21 @@ export async function add(posts: ScrapedPost[], part?: { after: string | null })
     for (const post of posts) {
       const url = normalizeUrl(post.post_url);
       if (!url) continue;
-      const caption = plainText(post.caption?.slice(0, MAX_TEXT));
+      const written = post.caption?.slice(0, MAX_TEXT) ?? "";
+      const caption = plainText(written);
+      const byName = post.collection_name ? kindOf(post.post_url, `${caption}\n${post.collection_name}`) : "UNCATEGORIZED";
       const sorted = {
         caption,
-        category: kindOf(post.post_url, [caption, post.collection_name].filter(Boolean).join("\n")),
-        title: titleOf(post.post_url, caption, post.account_name),
+        category: byName === "UNCATEGORIZED" ? kindOf(post.post_url, written) : byName,
+        title: titleOf(post.post_url, written, post.account_name),
       };
       const known = await find(url);
       if (known) {
         count.deduped += 1;
         if (part) last = placeOf(known);
         // A tile can be read before its text has loaded. The next read brings it.
-        if (!known.caption && caption) {
+        const better = known.by === "words" && known.category === "UNCATEGORIZED" && sorted.category !== "UNCATEGORIZED";
+        if (!known.caption && (caption || (photoBy(written) && better))) {
           await wait(store.put({ ...known, ...sorted, category: known.by === "person" ? known.category : sorted.category }));
         }
         continue;
@@ -128,6 +131,21 @@ export async function add(posts: ScrapedPost[], part?: { after: string | null })
       );
     }
     return count;
+  });
+}
+
+/** After an update that sorts better: another try for what was left unsorted. What a person chose stays. */
+export async function sortAgain(): Promise<number> {
+  return inStore("readwrite", async (store) => {
+    let moved = 0;
+    for (const save of await wait<Save[]>(store.getAll())) {
+      if (save.by !== "words" || save.category !== "UNCATEGORIZED" || !save.caption) continue;
+      const category = kindOf(save.url, save.caption);
+      if (category === "UNCATEGORIZED") continue;
+      await wait(store.put({ ...save, category }));
+      moved += 1;
+    }
+    return moved;
   });
 }
 

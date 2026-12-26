@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { countWordSorted, db, insertPosts, logRun, meta, dedupedAtStartup } from './lib/db.mjs';
-import { modelReady, ollamaUp, processQueue, queueState, CATEGORIES, MODEL } from './lib/classify.mjs';
+import { sortAgain, modelReady, ollamaUp, processQueue, queueState, CATEGORIES, MODEL } from './lib/classify.mjs';
 import { extractPosts } from './lib/import.mjs';
 import { insertList } from './lib/place.mjs';
 import { reportSync, syncState } from './lib/sync.mjs';
@@ -468,6 +468,8 @@ server.listen(PORT, HOST, () => {
   log(`model ${MODEL} · db apps/engine/data/stash.db · ${TOKEN ? 'token required' : 'loopback, no token'}`);
   if (dedupedAtStartup) log(`deduped ${dedupedAtStartup} duplicate save${dedupedAtStartup === 1 ? '' : 's'} by shortcode`);
 
+  const again = sortAgain();
+  if (again) log(`${again} unsorted saves have a kind now`);
   const s = stats();
   if (s.pending > 0) {
     log(`${s.pending} posts waiting for classification — starting queue`);
