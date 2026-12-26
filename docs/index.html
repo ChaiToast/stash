@@ -39,6 +39,11 @@
     nav .links { display: flex; gap: 24px; font-size: 14px; color: var(--muted); }
     nav .links a { text-decoration: none; transition: color 0.15s; }
     nav .links a:hover { color: var(--text); }
+    /* Four links and the name do not fit on one line of a small phone. */
+    @media (max-width: 420px) {
+      nav .container { flex-wrap: wrap; height: auto; padding-top: 12px; padding-bottom: 12px; row-gap: 8px; }
+      nav .links { width: 100%; justify-content: space-between; gap: 12px; white-space: nowrap; }
+    }
     .hero { text-align: center; padding: 96px 0 72px; }
     .hero h1 { font-size: clamp(36px, 6vw, 58px); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
     .hero h1 .grad { background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
