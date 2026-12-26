@@ -159,7 +159,7 @@ partway, press **Try unsorted saves again** later.
 
 | | |
 |---|---|
-| First read | The whole list, in a tab you can see. It pauses if you switch away, because the sites stop loading. |
+| First read | The whole list, in a tab you can see. It pauses if you switch away, because the sites stop loading. STASH for Chrome keeps each save as it is found, so a closed tab costs nothing: **Finish reading** gets the rest. The GitHub version sends the list when it reaches the end. |
 | Checks | Every 30 minutes while Chrome is open, and just after Chrome starts. One background tab per site, first page only, then it closes. |
 | Needs you when | A site signs you out, or you saved more than one page between checks. The toolbar icon shows **!** and the popup says what to do. |
 | Never does | Press anything on the site, call its API, or read cookies or passwords. |
@@ -184,9 +184,10 @@ npm run extension:download  # the same, for docs/install.html: docs/stash-for-ch
 ```
 
 The engine URL defaults to `http://127.0.0.1:3031`; the user ID and token are only needed if you
-set `STASH_TOKEN`. The first read scrolls one screen at a time and keeps posts as they appear. It stops
-after 10 seconds at the bottom with nothing new. If a site is still showing a loader after 30, the
-read counts as unfinished. It reads only the account that was signed in the first time.
+set `STASH_TOKEN`. The first read scrolls one screen at a time and keeps posts as they appear. At the
+bottom it scrolls up and down again to ask for what did not load, and stops after 20 seconds with nothing
+new, or later on a slow connection. If a site is still showing a loader after 30, or the connection is
+gone, the read counts as unfinished. It reads only the account that was signed in the first time.
 
 ---
 

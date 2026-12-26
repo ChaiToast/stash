@@ -1,6 +1,7 @@
 import { DEFAULT_SUPABASE_URL, type ExtensionStorage, type Message } from "./lib/constants";
 import { labelSvg } from "../../engine/public/labels.js";
 import { SITE_IDS, SITES, type SiteId } from "./lib/sites";
+import { goToReader } from "./lib/storage";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ask = <T = { ok: boolean; error?: string }>(message: Message) =>
@@ -64,28 +65,40 @@ function siteRow(site: SiteId, state: ExtensionStorage): HTMLElement {
     top.append(button("link", "Stop", () => ask({ type: "STOP" })));
     if (job.waiting === "login") say(`Sign in to ${name} in the open tab. STASH carries on by itself.`, true);
     else if (job.waiting) say(`In the ${name} tab, open your profile and then ${list}.`, true);
-    else if (job.paused) say(`Paused at ${job.found}. Go back to the ${name} tab to carry on.`, true);
+    else if (job.paused) say(`Paused at ${posts(job.found)}. ${name} only loads more while its tab is in front.`, true);
     else say(job.found ? `Reading: ${posts(job.found)} so far. Keep that tab in front.` : `Opening your ${list} page.`);
+    if (job.found || job.waiting) row.append(button("quiet", `Go to the ${name} tab`, () => goToReader(job)));
     return row;
   }
+  // A second full read would end the one that is running.
+  const busy = state.job?.mode === "all" ? SITES[state.job.site].name : null;
   if (!on) {
-    say(`Reads your ${list} page once from top to bottom, then checks every half hour in a background tab.`);
+    if (busy) {
+      say(`Turn this on when ${busy} has been read.`);
+      return row;
+    }
     // One clear place to begin. The second site waits until the first is on.
     const first = site === SITE_IDS[0] || SITE_IDS.some((id) => state.sites[id].on);
+    if (first) {
+      say(`Opens your ${list} page in a new tab and scrolls to the end by itself. Keep that tab in front until your library opens. A long list takes a few minutes.`);
+      say("After that, it looks for new saves every half hour in a background tab.");
+    } else say(`Reads your ${list} page in the same way.`);
     row.append(button(first ? "primary" : "quiet", STORE ? `Agree and turn on for ${name}` : `Turn on for ${name}`, () => turnOn(site)));
     return row;
   }
 
   top.append(button("link", "Turn off", () => ask({ type: "TURN_OFF", site })));
-  const again = (text: string) => row.append(button("quiet", text, () => turnOn(site)));
+  const again = (text: string) => {
+    if (!busy) row.append(button("quiet", text, () => turnOn(site)));
+  };
   if (state.sites[site].who) say(`For @${state.sites[site].who}`);
   if (job) say("Checking now, in a background tab.");
   else if (status === "signed-out") {
     say(`You're signed out of ${name} in this browser, so new saves aren't coming in.`, true);
     again("Sign in");
   } else if (status === "unfinished") {
-    say("The first read was interrupted, so old saves are missing.", true);
-    again("Read them all");
+    say(STORE ? "Reading stopped before the end. What it found is in your library, and older saves are missing." : "The first read was interrupted, so old saves are missing.", true);
+    again(STORE ? "Finish reading" : "Read them all");
   } else if (status === "gap") {
     say("You saved more than one page since the last check, so some may be missing.", true);
     again("Read them all");
@@ -99,6 +112,8 @@ function siteRow(site: SiteId, state: ExtensionStorage): HTMLElement {
     again("Try again");
   } else {
     say(`Checked ${ago(checkedAt)}, ${added ? `${added} new` : "nothing new"}.${error ? ` ${error}` : ""}`);
+    // A site can stop in the middle and look finished, and only its owner knows how long the list is.
+    if (!busy) row.append(button("link", "Saves missing? Read the whole list again", () => turnOn(site)));
   }
   return row;
 }

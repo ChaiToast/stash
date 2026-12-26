@@ -1,9 +1,7 @@
 import type { ScrapedPost } from "@stash/types";
 
 import {
-  END_WAIT_MS,
   FIRST_PAGE_WAIT_MS,
-  LOADING_WAIT_MS,
   PERSON_WAIT_MS,
   SCROLL_DELAY_MS,
   SCROLL_JITTER_MS,
@@ -12,6 +10,7 @@ import {
   type Picture,
   type ReadRequest,
 } from "./lib/constants";
+import { patience } from "./lib/patience";
 import { accountName, allPostsPath, collectionFromPath, pageKind, type SiteId } from "./lib/sites";
 import { sleep } from "./lib/storage";
 
@@ -245,10 +244,22 @@ function copier() {
 // Reading
 // ---------------------------------------------------------------------------
 
-type Found = { posts: ScrapedPost[]; stillLoading: boolean };
+/** A part goes to the library at least this often, and never bigger than this. */
+const KEEP_MS = 3_000;
+const KEEP_POSTS = 100;
 
-function collector(site: SiteId) {
+function collector(site: SiteId, who: string) {
   const found = new Map<string, ScrapedPost>();
+  /** Not in the library yet, or only without its text. */
+  const waiting = new Map<string, ScrapedPost>();
+  const kept = new Set<string>();
+  /** Text that came late belongs to posts that already have their place, so it goes last. */
+  const inTurn = () => {
+    const posts = [...waiting.values()];
+    return [...posts.filter((post) => !kept.has(post.post_url)), ...posts.filter((post) => kept.has(post.post_url))];
+  };
+  let after: string | null = null;
+  let keptAt = Date.now();
   const pictures = copier();
   const pictured = new Set<string>();
   return {
@@ -258,7 +269,11 @@ function collector(site: SiteId) {
       const before = found.size;
       for (const post of READERS[site]()) {
         // A tile can appear before its picture and text do.
-        if (!found.get(post.post_url)?.caption) found.set(post.post_url, post);
+        const known = found.get(post.post_url);
+        if (!known || (!known.caption && post.caption)) {
+          found.set(post.post_url, post);
+          waiting.set(post.post_url, post);
+        }
         if (post.thumbnail_url && !pictured.has(post.post_url)) {
           pictured.add(post.post_url);
           pictures.add(post);
@@ -266,12 +281,38 @@ function collector(site: SiteId) {
       }
       return found.size > before;
     },
+    /**
+     * Gives the library what was found so far. A long list takes minutes, and whatever ends the reading
+     * early, a closed tab or a full battery, must not cost the saves that were already seen.
+     */
+    async keep(now = false) {
+      if (!STORE || !waiting.size || (!now && waiting.size < KEEP_POSTS / 2 && Date.now() - keptAt < KEEP_MS)) return;
+      // Another account ends the reading when it asks who is there. A menu that is being redrawn only has to wait.
+      if (signedInAs(site) !== who) return;
+      const posts = inTurn().slice(0, KEEP_POSTS);
+      keptAt = Date.now();
+      if (!(await tell<boolean>({ type: "PAGE_FOUND", posts, after, who }))) return;
+      for (const post of posts) {
+        if (waiting.get(post.post_url) === post) waiting.delete(post.post_url);
+        if (!kept.has(post.post_url)) after = post.post_url;
+        kept.add(post.post_url);
+      }
+    },
+    /** What the last message of a read has to say. */
+    end: (stillLoading: boolean): Found => ({
+      posts: STORE ? inTurn() : [...found.values()],
+      after,
+      order: [...found.keys()],
+      stillLoading,
+    }),
   };
 }
 
+type Found = { posts: ScrapedPost[]; after: string | null; order: string[]; stillLoading: boolean };
+
 /** The first page only. Sites do not load more in a tab that is out of sight. */
-async function readFirstPage(site: SiteId): Promise<Found> {
-  const { found, look, pictures } = collector(site);
+async function readFirstPage(site: SiteId, who: string): Promise<Found> {
+  const { look, pictures, end } = collector(site, who);
   const started = Date.now();
   let lastNewAt = started;
   while (Date.now() - lastNewAt < SETTLE_MS && Date.now() - started < FIRST_PAGE_WAIT_MS) {
@@ -279,17 +320,16 @@ async function readFirstPage(site: SiteId): Promise<Found> {
     await sleep(500);
   }
   await pictures.done();
-  return { posts: [...found.values()], stillLoading: false };
+  return end(false);
 }
 
 /**
  * Walks down the page one screen at a time, keeping posts as they appear. Reading only
  * at the end would lose anything the page had already unloaded from the top.
  */
-async function readWholeList(site: SiteId): Promise<Found> {
-  const { found, look, pictures } = collector(site);
-  let lastHeight = 0;
-  let lastNewAt = Date.now();
+async function readWholeList(site: SiteId, who: string): Promise<Found> {
+  const { found, look, pictures, keep, end } = collector(site, who);
+  const wait = patience(Date.now());
   let lastReportAt = 0;
 
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -297,17 +337,20 @@ async function readWholeList(site: SiteId): Promise<Found> {
   for (;;) {
     // Out of sight, the site stops loading, which would look like the end of the list.
     if (document.hidden) {
+      await keep(true);
       await tell({ type: "PAGE_PROGRESS", found: found.size, paused: true });
       await sleep(1000);
-      lastNewAt = Date.now();
+      wait.rest(Date.now());
       continue;
     }
 
     const isNew = look();
+    await keep();
     const height = document.documentElement.scrollHeight;
     const atBottom = window.scrollY + window.innerHeight >= height - 4;
-    if (isNew || height !== lastHeight || !atBottom) lastNewAt = Date.now();
-    lastHeight = height;
+    // Without a connection, a list looks finished too.
+    const loading = isLoading() || !navigator.onLine;
+    const next = wait.look({ now: Date.now(), isNew, height, atBottom, loading });
 
     // Report regularly even when nothing is new: it also keeps the worker awake.
     if (Date.now() - lastReportAt > 1000) {
@@ -315,10 +358,16 @@ async function readWholeList(site: SiteId): Promise<Found> {
       lastReportAt = Date.now();
     }
 
-    const loading = isLoading();
-    if (Date.now() - lastNewAt > (loading ? LOADING_WAIT_MS : END_WAIT_MS)) {
+    if (next === "end") {
       await pictures.done();
-      return { posts: [...found.values()], stillLoading: loading };
+      return end(loading);
+    }
+    if (next === "nudge") {
+      window.scrollBy({ top: -1.5 * window.innerHeight, behavior: "instant" });
+      await sleep(SCROLL_DELAY_MS);
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+      await sleep(SCROLL_DELAY_MS);
+      continue;
     }
 
     window.scrollBy({ top: window.innerHeight * 0.8, behavior: "instant" });
@@ -330,11 +379,11 @@ async function read(request: ReadRequest): Promise<void> {
   const { site, mode } = request;
   const who = await reachList(request);
   if (!who) return;
-  const { posts, stillLoading } = await (mode === "new" ? readFirstPage(site) : readWholeList(site));
+  const found = await (mode === "new" ? readFirstPage(site, who) : readWholeList(site, who));
   // Switching accounts normally loads a new page, which ends this script. Checked again all the same.
   const now = signedInAs(site);
   if (now !== who) await tell({ type: "PAGE_OTHER", who: now });
-  else await tell({ type: "PAGE_READ", posts, stillLoading, who });
+  else await tell({ type: "PAGE_READ", ...found, who });
 }
 
 // The worker adds this script again after every page load, and sometimes twice for one page.

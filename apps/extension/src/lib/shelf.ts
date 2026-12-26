@@ -6,6 +6,7 @@ import { normalizeUrl } from "../../../engine/lib/url.mjs";
 import type { Picture } from "./constants";
 import { MAX_TEXT, toCsv } from "./copy";
 import { picksFrom, thisWeek } from "./picks";
+import { byPlace, inOrderOf, onTop, placeOf } from "./place";
 import { kindOf, plainText, titleOf, type Kind } from "./rules";
 
 export type Save = {
@@ -18,6 +19,8 @@ export type Save = {
   status: "new" | "done" | "archived";
   /** Who chose the kind. A person's choice is never changed. */
   by: "words" | "person";
+  /** Where it stands in the library. Saves from before 0.8 have none: see place.ts. */
+  place?: number;
   created_at: string;
 };
 
@@ -72,12 +75,25 @@ async function inStore<T>(
   return result;
 }
 
-const everything = () => inStore("readonly", (store) => wait<Save[]>(store.getAll()));
+/** The newest save first. */
+const everything = async () => (await inStore("readonly", (store) => wait<Save[]>(store.getAll()))).sort(byPlace);
 
-/** Expects the oldest first, so the newest save ends up on top. */
-export async function add(posts: ScrapedPost[]): Promise<{ inserted: number; deduped: number }> {
+/**
+ * Expects the newest first. New ones go on top of the library, unless they are a part of a list that is being
+ * read from its start: then they go below the one before them, and `after` is the last post of the part before.
+ */
+export async function add(posts: ScrapedPost[], part?: { after: string | null }): Promise<{ inserted: number; deduped: number }> {
   return inStore("readwrite", async (store) => {
     const count = { inserted: 0, deduped: 0 };
+    const find = (url: string) => wait<Save | undefined>(store.index("url").get(url));
+    const start = part?.after && normalizeUrl(part.after);
+    const above = start ? await find(start) : undefined;
+    let last = above ? placeOf(above) : null;
+    /** Just below the one before it in the list. */
+    const next = async () =>
+      last === null
+        ? onTop((await wait<Save[]>(store.getAll())).reduce((most, save) => Math.max(most, placeOf(save)), 0))
+        : last - 1;
     for (const post of posts) {
       const url = normalizeUrl(post.post_url);
       if (!url) continue;
@@ -87,9 +103,10 @@ export async function add(posts: ScrapedPost[]): Promise<{ inserted: number; ded
         category: kindOf(post.post_url, [caption, post.collection_name].filter(Boolean).join("\n")),
         title: titleOf(post.post_url, caption, post.account_name),
       };
-      const known = await wait<Save | undefined>(store.index("url").get(url));
+      const known = await find(url);
       if (known) {
         count.deduped += 1;
+        if (part) last = placeOf(known);
         // A tile can be read before its text has loaded. The next read brings it.
         if (!known.caption && caption) {
           await wait(store.put({ ...known, ...sorted, category: known.by === "person" ? known.category : sorted.category }));
@@ -97,6 +114,7 @@ export async function add(posts: ScrapedPost[]): Promise<{ inserted: number; ded
         continue;
       }
       count.inserted += 1;
+      last = await next();
       await wait(
         store.add({
           ...sorted,
@@ -104,11 +122,25 @@ export async function add(posts: ScrapedPost[]): Promise<{ inserted: number; ded
           account: post.account_name,
           status: "new",
           by: "words",
+          place: last,
           created_at: new Date().toISOString(),
         } satisfies Omit<Save, "id">),
       );
     }
     return count;
+  });
+}
+
+/** Puts the saves of a list that was read to its end in the order of that list. */
+export async function arrange(addresses: string[]): Promise<void> {
+  await inStore("readwrite", async (store) => {
+    const list = new Map<number, Save>();
+    for (const address of addresses) {
+      const url = normalizeUrl(address);
+      const save = url ? await wait<Save | undefined>(store.index("url").get(url)) : undefined;
+      if (save) list.set(save.id, save);
+    }
+    for (const { save, place } of inOrderOf([...list.values()])) await wait(store.put({ ...save, place }));
   });
 }
 
@@ -174,7 +206,7 @@ const withPictures = (saves: Save[]) =>
   );
 
 export async function library({ category, q, status, limit }: View) {
-  const all = (await everything()).reverse();
+  const all = await everything();
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const found = all.filter((save) => {
     if (status === "ACTIVE" ? save.status === "archived" : save.status !== status) return false;
@@ -218,7 +250,7 @@ export async function erase(): Promise<void> {
 // A copy to keep, and back again
 // ---------------------------------------------------------------------------
 
-export const asCsv = async () => toCsv((await everything()).reverse());
+export const asCsv = async () => toCsv(await everything());
 
 /** Adds what the library does not have. What it has stays as it is. */
 export async function bringBack(saves: Omit<Save, "id">[]): Promise<number> {

@@ -14,7 +14,7 @@ import {
 } from "./lib/constants";
 import { accountName, listOf, missedSome, SITE_IDS, SITES, type SiteId } from "./lib/sites";
 import { thisWeek } from "./lib/picks";
-import { add, addPictures, erase, prunePictures, tally, withoutPicture } from "./lib/shelf";
+import { add, addPictures, arrange, erase, prunePictures, tally, withoutPicture } from "./lib/shelf";
 import { getStorage, patchSite, patchStorage } from "./lib/storage";
 
 /** Pages such as Instagram's, and the script STASH adds to them, cannot read what STASH remembers. */
@@ -153,8 +153,8 @@ async function engineAnswers(): Promise<boolean> {
   }
 }
 
-/** Oldest first, so the newest save ends up on top of the library. */
-const send = (posts: ScrapedPost[]) => (STORE ? add([...posts].reverse()) : sendToEngine(posts));
+/** The engine puts what it gets last on top of the library, so it gets the oldest first. */
+const send = (posts: ScrapedPost[], part?: { after: string | null }) => (STORE ? add(posts, part) : sendToEngine(posts));
 
 async function sendToEngine(posts: ScrapedPost[]): Promise<{ inserted: number; deduped: number }> {
   const { local, post, userId } = await engine();
@@ -179,9 +179,18 @@ async function announce(): Promise<void> {
   const stuck = SITE_IDS.filter(
     (id) => sites[id].on && !["ok", "reading"].includes(sites[id].status),
   );
+  await chrome.action.setTitle({ title: "STASH" });
   await chrome.action.setBadgeText({ text: stuck.length ? "!" : (await newPicks()) ? "3" : "" });
   await chrome.action.setBadgeBackgroundColor({ color: "#c91f2c" });
   if (!STORE) await report();
+}
+
+/** Someone who looked away from the tab being read sees here that it waits, or how far it is. */
+async function showProgress({ site, found, paused, waiting }: Job): Promise<void> {
+  const stands = paused || waiting;
+  await chrome.action.setBadgeText({ text: stands ? "!" : found ? String(found) : "" });
+  await chrome.action.setBadgeBackgroundColor({ color: stands ? "#c91f2c" : "#06282a" });
+  await chrome.action.setTitle({ title: stands ? `STASH waits for the ${SITES[site].name} tab` : `STASH: ${found} saves read so far` });
 }
 
 /** Once a week, the button says that there are three new picks. Opening the library clears it. */
@@ -223,8 +232,9 @@ async function closeTab(tabId: number): Promise<void> {
   if (tab && !tab.active) await chrome.tabs.remove(tabId).catch(() => {});
 }
 
-/** What a site goes back to when a read ends without an answer. A warning it had stays. */
-const interrupted = (state: SiteState): Partial<SiteState> => ({
+/** What a site goes back to when a read ends without an answer. A warning it had stays, and so do the saves it found. */
+const interrupted = (state: SiteState, job: Job): Partial<SiteState> => ({
+  added: job.added ?? 0,
   status: state.status !== "reading" ? state.status : state.complete ? "gap" : "unfinished",
 });
 
@@ -251,7 +261,7 @@ async function openReader(site: SiteId, mode: "all" | "new"): Promise<void> {
 
 async function begin(site: SiteId, mode: Job["mode"], tabId: number): Promise<void> {
   await patchStorage({
-    job: { site, mode, tabId, found: 0, paused: false, waiting: null, tried: [], at: Date.now() },
+    job: { site, mode, tabId, found: 0, added: 0, paused: false, waiting: null, tried: [], at: Date.now() },
   });
   if (mode === "all") await patchSite(site, { on: true, status: "reading", error: null });
   await chrome.alarms.create("watch", { periodInMinutes: 0.5 });
@@ -287,7 +297,7 @@ async function turnOn(site: SiteId): Promise<void> {
 
 async function stop(): Promise<void> {
   const { job, sites } = await getStorage();
-  if (job) await finish(job, interrupted(sites[job.site]));
+  if (job) await finish(job, interrupted(sites[job.site], job));
 }
 
 /** Every half hour, after Chrome starts, and when asked from the popup. */
@@ -312,44 +322,67 @@ async function watch(): Promise<void> {
     await chrome.alarms.clear("watch");
     return;
   }
-  if (Date.now() - job.at < (job.waiting ? PERSON_WAIT_MS : STALE_JOB_MS)) return;
+  if (Date.now() - job.at < (job.waiting || job.paused ? PERSON_WAIT_MS : STALE_JOB_MS)) return;
   await finish(job, {
-    ...interrupted(sites[job.site]),
+    ...interrupted(sites[job.site], job),
     ...(job.waiting === "login" ? { status: "signed-out" } : {}),
-    error: job.waiting ? null : `${SITES[job.site].name} did not finish loading.`,
+    error: job.waiting || job.paused ? null : `${SITES[job.site].name} did not finish loading.`,
   });
 }
 
-async function pageRead(message: Extract<Message, { type: "PAGE_READ" }>, job: Job): Promise<void> {
+/** True when the saves on the page belong to the owner of this library. Otherwise the read is over. */
+async function isOwner(job: Job, name: string): Promise<boolean> {
   const { sites } = await getStorage();
-  const state = sites[job.site];
-  const { posts, stillLoading } = message;
-  const who = accountName(job.site, message.who);
-  if (!who || (state.who && state.who !== who)) {
+  const owner = sites[job.site].who;
+  const who = accountName(job.site, name);
+  if (!who || (owner && owner !== who)) {
     await otherAccount(job, who);
-    return;
+    return false;
   }
   // Decided by the first read, even an empty one.
-  await patchSite(job.site, { who });
-  if (!posts.length) {
+  if (!owner) await patchSite(job.site, { who });
+  return true;
+}
+
+/** Keeps a part of a long list while the rest is still being read. */
+async function pageFound({ posts, after, who }: Extract<Message, { type: "PAGE_FOUND" }>, job: Job): Promise<{ stop: boolean; value?: unknown }> {
+  if (!STORE || job.mode !== "all") return { stop: false };
+  if (!(await isOwner(job, who))) return { stop: true };
+  const { inserted } = await add(posts.filter((post) => isPostOf(job.site, post.post_url)), { after });
+  await patchStorage({ job: { ...job, added: job.added + inserted, at: Date.now() } });
+  return { stop: false, value: true };
+}
+
+async function pageRead(message: Extract<Message, { type: "PAGE_READ" }>, job: Job): Promise<void> {
+  const { posts, after, order, stillLoading } = message;
+  if (!(await isOwner(job, message.who))) return;
+  const state = (await getStorage()).sites[job.site];
+  if (!order.length) {
     await finish(job, { status: "empty", added: 0 });
     return;
   }
+  const whole = job.mode === "all" && !stillLoading;
   let result: { inserted: number; deduped: number };
   try {
-    result = await send(posts.filter((post) => isPostOf(job.site, post.post_url)));
+    const last = await send(
+      posts.filter((post) => isPostOf(job.site, post.post_url)),
+      job.mode === "all" ? { after } : undefined,
+    );
+    // Together with the parts that were kept on the way.
+    const inserted = job.added + last.inserted;
+    result = { inserted, deduped: job.mode === "new" ? last.deduped : order.length - inserted };
+    if (STORE && whole) await arrange(order);
   } catch (error: unknown) {
     const down = error instanceof TypeError;
     await patchStorage({ engineDown: down });
     await finish(job, {
-      ...interrupted(state),
+      ...interrupted(state, job),
       error: down ? null : error instanceof Error ? error.message : "The saves could not be sent.",
     });
     return;
   }
 
   await patchStorage({ engineDown: false });
-  const whole = job.mode === "all" && !stillLoading;
   const complete = state.complete || whole;
   await finish(job, {
     complete,
@@ -405,18 +438,24 @@ async function fromPage(message: Message, sender: chrome.runtime.MessageSender):
     await otherAccount(job, accountName(job.site, message.who));
   } else if (message.type === "PAGE_PROGRESS") {
     const { found, paused } = message;
-    await patchStorage({ job: { ...job, found, paused, waiting: null, at: Date.now() } });
+    const now = { ...job, found, paused, waiting: null, at: Date.now() };
+    await patchStorage({ job: now });
+    if (job.mode === "all") await showProgress(now);
+  } else if (message.type === "PAGE_FOUND") {
+    return pageFound(message, job);
   } else if (message.type === "PAGE_READ") {
     await pageRead(message, job);
   } else if (message.type === "PAGE_WAITING") {
     if (job.mode === "all") {
       const tried = message.for === "login" ? [] : job.tried;
-      await patchStorage({ job: { ...job, tried, waiting: message.for, at: Date.now() } });
+      const now = { ...job, tried, waiting: message.for, at: Date.now() };
+      await patchStorage({ job: now });
+      await showProgress(now);
     } else if (message.for === "login") {
       await finish(job, { status: "signed-out" });
     } else {
       await finish(job, {
-        ...interrupted(sites[job.site]),
+        ...interrupted(sites[job.site], job),
         status: "error",
         error: `STASH could not find your ${SITES[job.site].name} ${SITES[job.site].list} page.`,
       });
@@ -450,7 +489,9 @@ async function makeSureOfAlarm(): Promise<void> {
   // A job cannot survive a restart of Chrome or of the extension: its tab has a new number.
   if (job) {
     await patchStorage({ job: null });
-    await patchSite(job.site, interrupted(sites[job.site]));
+    await patchSite(job.site, interrupted(sites[job.site], job));
+    if (STORE) await prunePictures();
+    await announce();
   }
   if (!SITE_IDS.some((id) => sites[id].on)) return;
   await chrome.alarms.create("check", { delayInMinutes: 1, periodInMinutes: CHECK_MINUTES });
@@ -484,7 +525,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 chrome.tabs.onRemoved.addListener((tabId) => {
   void inTurn(async () => {
     const { job, sites } = await getStorage();
-    if (job?.tabId === tabId) await finish(job, interrupted(sites[job.site]), true);
+    if (job?.tabId === tabId) await finish(job, interrupted(sites[job.site], job), true);
   });
 });
 

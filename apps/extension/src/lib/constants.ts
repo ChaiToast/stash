@@ -43,6 +43,8 @@ export type Job = {
   mode: ReadMode;
   tabId: number;
   found: number;
+  /** New saves this read has put in the library so far. */
+  added: number;
   /** Reading stops while the tab is out of sight, because the site stops loading. */
   paused: boolean;
   waiting: "login" | "saved-page" | null;
@@ -88,7 +90,10 @@ export type Message =
   | { type: "PAGE_PROGRESS"; found: number; paused: boolean }
   | { type: "PAGE_WANTS"; urls: string[] }
   | { type: "PAGE_PICTURES"; pictures: Picture[] }
-  | { type: "PAGE_READ"; posts: ScrapedPost[]; stillLoading: boolean; who: string }
+  /** Store version: a part of the list, newest first, that goes below the post `after`. Answers true once it is kept. */
+  | { type: "PAGE_FOUND"; posts: ScrapedPost[]; after: string | null; who: string }
+  /** The end. `posts` is what is not kept yet, and `order` every post that was seen, newest first. */
+  | { type: "PAGE_READ"; posts: ScrapedPost[]; after: string | null; order: string[]; stillLoading: boolean; who: string }
   | { type: "ERASE" }
   | { type: "SEEN" }
   | { type: "GET_STATE" }
@@ -124,10 +129,6 @@ export const PERSON_WAIT_MS = 10 * 60 * 1000;
 export const BATCH_SIZE = 50;
 export const SCROLL_DELAY_MS = 300;
 export const SCROLL_JITTER_MS = 100;
-/** At the bottom with nothing new: how long to wait before calling it the end. */
-export const END_WAIT_MS = 10_000;
-/** The same, while the site is visibly still loading. */
-export const LOADING_WAIT_MS = 30_000;
 /** A background check: how long the first page may take, and how long it must hold still. */
 export const FIRST_PAGE_WAIT_MS = 25_000;
 export const SETTLE_MS = 2_500;

@@ -1,5 +1,6 @@
-/** The three saves the library puts forward. No imports to run, so it can be tested on its own. */
+/** The three saves the library puts forward. */
 
+import { byPlace } from "./place.ts";
 import type { Save } from "./shelf";
 
 /** Weeks since 1970, starting on Monday, where the person is. */
@@ -36,7 +37,7 @@ const closed = (save: Save, now: number) => save.category === "JOB" && now - (po
 export function picksFrom(saves: Save[], week: number, now = Date.now()): Save[] {
   const ready = saves
     .filter((save) => save.status === "new" && save.category !== "UNCATEGORIZED" && save.caption && !closed(save, now))
-    .sort((a, b) => a.id - b.id);
+    .sort((a, b) => byPlace(b, a));
   const older = new Set(ready.slice(0, Math.floor(ready.length / 2)).map((save) => save.id));
   const mixed = [...ready].sort((a, b) => mix(a.id, week) - mix(b.id, week));
   const picks: Save[] = [];

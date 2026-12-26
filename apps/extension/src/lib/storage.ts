@@ -1,6 +1,7 @@
 import {
   DEFAULT_STORAGE,
   type ExtensionStorage,
+  type Job,
   type SiteState,
 } from "./constants";
 import { accountName, allPostsPath, type SiteId } from "./sites";
@@ -30,6 +31,12 @@ export async function patchStorage(patch: Partial<ExtensionStorage>): Promise<vo
 export async function patchSite(site: SiteId, patch: Partial<SiteState>): Promise<void> {
   const { sites } = await getStorage();
   await patchStorage({ sites: { ...sites, [site]: { ...sites[site], ...patch } } });
+}
+
+/** Brings the tab that is being read back in front. */
+export async function goToReader({ tabId }: Job): Promise<void> {
+  const tab = await chrome.tabs.update(tabId, { active: true }).catch(() => undefined);
+  if (tab) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
 }
 
 export function sleep(ms: number): Promise<void> {

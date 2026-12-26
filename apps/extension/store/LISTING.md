@@ -23,7 +23,7 @@ STASH puts what you saved on Instagram and bookmarked on X into one library you 
 
 HOW IT WORKS
 
-Turn on Instagram, X or both. STASH opens your Saved or Bookmarks page and reads it once from top to bottom while you keep that tab in front. A long list can take a few minutes.
+Turn on Instagram, X or both. STASH opens your Saved or Bookmarks page and reads it once from top to bottom while you keep that tab in front. A long list can take a few minutes. Each save is kept as it is found, so nothing is lost if you stop halfway. Press "Finish reading" to get the rest.
 
 After that, save the way you always have, on your phone or your computer. Whenever Chrome is open, STASH looks for new saves every half hour in a background tab.
 

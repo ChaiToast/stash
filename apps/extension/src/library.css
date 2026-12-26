@@ -6,6 +6,12 @@
 .textlink { min-height: 44px; margin-right: auto; padding: 0; border: 0; background: none; color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; }
 .lib-head { gap: 4px 18px; flex-wrap: wrap; }
 
+/* While a list is being read, or was left half read. */
+#reading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin-bottom: 26px; padding: 12px 16px; border-radius: 6px; background: var(--yellow); color: #06282a; }
+#reading[hidden] { display: none; }
+#reading p { margin: 0; flex: 1 1 320px; font-weight: 600; }
+#reading .quiet { border-color: #06282a; background: none; color: #06282a; }
+
 /* The label sits on the picture like a stamp. */
 .photo { position: relative; display: block; overflow: hidden; border-radius: 3px; background: var(--line); }
 .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }

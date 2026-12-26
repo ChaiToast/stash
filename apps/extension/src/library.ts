@@ -4,19 +4,66 @@ import { siteOf } from "../../engine/lib/url.mjs";
 import { COLOURS, copyCard, drawCard, HOME, saveCard, type Colour } from "./lib/card";
 import { fromCsv } from "./lib/copy";
 import type { Kind } from "./lib/rules";
-import { getStorage, patchStorage } from "./lib/storage";
+import { SITE_IDS, SITES, type SiteId } from "./lib/sites";
+import { getStorage, goToReader, patchStorage } from "./lib/storage";
 import { asCsv, bringBack, change, library, tally, type Save, type View } from "./lib/shelf";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const SITE_NAMES: Record<string, string> = { "instagram.com": "Instagram", "x.com": "X" };
 
+// ---------------------------------------------------------------------------
+// A list that is being read, or was left half read
+// ---------------------------------------------------------------------------
+
+type Notice = { says: string; button: string; press: () => Promise<unknown> };
+
+async function notice(): Promise<Notice | null> {
+  const { job, sites } = await getStorage();
+  if (job?.mode === "all") {
+    const { name } = SITES[job.site];
+    return {
+      says: job.waiting === "login"
+        ? `Sign in to ${name} in its tab. Reading starts by itself.`
+        : job.waiting
+          ? `Open your ${SITES[job.site].list} page in the ${name} tab. Reading starts by itself.`
+          : `Reading ${name}: ${job.found} ${job.found === 1 ? "save" : "saves"} so far. It only goes on while the ${name} tab is in front.`,
+      button: `Go to the ${name} tab`,
+      press: () => goToReader(job),
+    };
+  }
+  const half = SITE_IDS.find((id: SiteId) => sites[id].on && sites[id].status === "unfinished");
+  return half
+    ? {
+        says: `Reading ${SITES[half].name} stopped before the end. Older saves are missing.`,
+        button: "Finish reading",
+        press: () => chrome.runtime.sendMessage({ type: "READ_ALL", site: half }),
+      }
+    : null;
+}
+
+let press: Notice["press"] | null = null;
+async function showNotice(): Promise<void> {
+  const now = await notice();
+  $("reading").hidden = !now;
+  press = now?.press ?? null;
+  // A screen reader says it again when it is written again.
+  if (now && $("reading-says").textContent !== now.says) $("reading-says").textContent = now.says;
+  if (now) $("reading-do").textContent = now.button;
+}
+$("reading-do").addEventListener("click", () => void press?.());
+chrome.storage.onChanged.addListener((_changes, area) => {
+  if (area === "local") void showNotice();
+});
+
+let anyOn = false;
 const { load } = shelf({
   source: {
     library: async (view: View) => {
-      const found = await library(view);
+      const [found, { sites }] = await Promise.all([library(view), getStorage()]);
+      anyOn = SITE_IDS.some((id) => sites[id].on);
       $("share").hidden = !found.kinds.some((one) => one.category !== "UNCATEGORIZED");
-      return found;
+      return { ...found, anyOn };
     },
     change: (id: number, to: Partial<Pick<Save, "status" | "category">>) => change(id, to),
     async erase() {
@@ -25,7 +72,11 @@ const { load } = shelf({
     },
   },
   words: {
-    empty: "Open Automatic saves above, turn on Instagram or X, and your saves come in by themselves.",
+    get empty() {
+      return anyOn
+        ? "Saves appear here as STASH reads them."
+        : "Open Automatic saves above, turn on Instagram or X, and your saves come in by themselves.";
+    },
     given: "What it says",
     open: (save: Save) => (SITE_NAMES[siteOf(save.url)] ? `Open on ${SITE_NAMES[siteOf(save.url)]}` : `Open ${siteOf(save.url)}`),
     where: (save: Save) => (save.caption ? "" : "This post came without any text, so STASH can't tell what it is. Open it to see."),
@@ -162,5 +213,6 @@ $("card-x").addEventListener("click", async () => {
   await chrome.tabs.create({ url: `https://x.com/intent/post?${new URLSearchParams({ text, url: `https://${HOME}/chrome.html` })}` });
 });
 
+await showNotice();
 await load();
 void chrome.runtime.sendMessage({ type: "SEEN" });
