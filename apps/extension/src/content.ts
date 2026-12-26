@@ -6,6 +6,7 @@ import {
   SCROLL_DELAY_MS,
   SCROLL_JITTER_MS,
   SETTLE_MS,
+  type Kept,
   type Message,
   type Picture,
   type ReadRequest,
@@ -247,6 +248,8 @@ function copier() {
 /** A part goes to the library at least this often, and never bigger than this. */
 const KEEP_MS = 3_000;
 const KEEP_POSTS = 100;
+/** How many of the posts above a part are named, so that it finds its place even if one of them has moved. */
+const ABOVE = 20;
 
 function collector(site: SiteId, who: string) {
   const found = new Map<string, ScrapedPost>();
@@ -258,7 +261,7 @@ function collector(site: SiteId, who: string) {
     const posts = [...waiting.values()];
     return [...posts.filter((post) => !kept.has(post.post_url)), ...posts.filter((post) => kept.has(post.post_url))];
   };
-  let after: string | null = null;
+  const above = () => [...kept].slice(-ABOVE).reverse();
   let keptAt = Date.now();
   const pictures = copier();
   const pictured = new Set<string>();
@@ -285,30 +288,31 @@ function collector(site: SiteId, who: string) {
      * Gives the library what was found so far. A long list takes minutes, and whatever ends the reading
      * early, a closed tab or a full battery, must not cost the saves that were already seen.
      */
-    async keep(now = false) {
-      if (!STORE || !waiting.size || (!now && waiting.size < KEEP_POSTS / 2 && Date.now() - keptAt < KEEP_MS)) return;
+    async keep(now = false): Promise<Kept | undefined> {
+      if (!waiting.size || (!now && waiting.size < KEEP_POSTS / 2 && Date.now() - keptAt < KEEP_MS)) return;
       // Another account ends the reading when it asks who is there. A menu that is being redrawn only has to wait.
       if (signedInAs(site) !== who) return;
       const posts = inTurn().slice(0, KEEP_POSTS);
       keptAt = Date.now();
-      if (!(await tell<boolean>({ type: "PAGE_FOUND", posts, after, who }))) return;
+      const answer = await tell<Kept>({ type: "PAGE_FOUND", posts, above: above(), who });
+      if (answer !== "yes") return answer;
       for (const post of posts) {
         if (waiting.get(post.post_url) === post) waiting.delete(post.post_url);
-        if (!kept.has(post.post_url)) after = post.post_url;
         kept.add(post.post_url);
       }
+      return answer;
     },
     /** What the last message of a read has to say. */
     end: (stillLoading: boolean): Found => ({
-      posts: STORE ? inTurn() : [...found.values()],
-      after,
+      posts: inTurn(),
+      above: above(),
       order: [...found.keys()],
       stillLoading,
     }),
   };
 }
 
-type Found = { posts: ScrapedPost[]; after: string | null; order: string[]; stillLoading: boolean };
+type Found = { posts: ScrapedPost[]; above: string[]; order: string[]; stillLoading: boolean };
 
 /** The first page only. Sites do not load more in a tab that is out of sight. */
 async function readFirstPage(site: SiteId, who: string): Promise<Found> {
@@ -335,9 +339,15 @@ async function readWholeList(site: SiteId, who: string): Promise<Found> {
   window.scrollTo({ top: 0, behavior: "instant" });
 
   for (;;) {
+    // Without its engine there is nowhere to put the saves. Reading on would only lose more of them.
+    if ((await keep(document.hidden)) === "down") {
+      await sleep(KEEP_MS + 100);
+      wait.rest(Date.now());
+      continue;
+    }
+
     // Out of sight, the site stops loading, which would look like the end of the list.
     if (document.hidden) {
-      await keep(true);
       await tell({ type: "PAGE_PROGRESS", found: found.size, paused: true });
       await sleep(1000);
       wait.rest(Date.now());
@@ -345,7 +355,6 @@ async function readWholeList(site: SiteId, who: string): Promise<Found> {
     }
 
     const isNew = look();
-    await keep();
     const height = document.documentElement.scrollHeight;
     const atBottom = window.scrollY + window.innerHeight >= height - 4;
     // Without a connection, a list looks finished too.
@@ -360,6 +369,7 @@ async function readWholeList(site: SiteId, who: string): Promise<Found> {
 
     if (next === "end") {
       await pictures.done();
+      while ((await keep(true)) === "down") await sleep(KEEP_MS);
       return end(loading);
     }
     if (next === "nudge") {

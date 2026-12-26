@@ -64,6 +64,7 @@ function siteRow(site: SiteId, state: ExtensionStorage): HTMLElement {
   if (job && job.mode !== "new") {
     top.append(button("link", "Stop", () => ask({ type: "STOP" })));
     if (job.waiting === "login") say(`Sign in to ${name} in the open tab. STASH carries on by itself.`, true);
+    else if (job.waiting === "engine") say(`Waiting at ${posts(job.found)}. Start STASH, and reading goes on by itself.`, true);
     else if (job.waiting) say(`In the ${name} tab, open your profile and then ${list}.`, true);
     else if (job.paused) say(`Paused at ${posts(job.found)}. ${name} only loads more while its tab is in front.`, true);
     else say(job.found ? `Reading: ${posts(job.found)} so far. Keep that tab in front.` : `Opening your ${list} page.`);
@@ -97,8 +98,10 @@ function siteRow(site: SiteId, state: ExtensionStorage): HTMLElement {
     say(`You're signed out of ${name} in this browser, so new saves aren't coming in.`, true);
     again("Sign in");
   } else if (status === "unfinished") {
-    say(STORE ? "Reading stopped before the end. What it found is in your library, and older saves are missing." : "The first read was interrupted, so old saves are missing.", true);
-    again(STORE ? "Finish reading" : "Read them all");
+    // An older engine gets nothing until the end of the list.
+    const kept = STORE || added > 0;
+    say(`Reading stopped before the end. ${kept ? "What it found is in your library, and older" : "Older"} saves are missing.`, true);
+    again("Finish reading");
   } else if (status === "gap") {
     say("You saved more than one page since the last check, so some may be missing.", true);
     again("Read them all");

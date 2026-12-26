@@ -47,7 +47,7 @@ export type Job = {
   added: number;
   /** Reading stops while the tab is out of sight, because the site stops loading. */
   paused: boolean;
-  waiting: "login" | "saved-page" | null;
+  waiting: "login" | "saved-page" | "engine" | null;
   /** Each address is opened once per read, so a site that sends us back cannot cause a loop. */
   tried: string[];
   /** Last sign of life, so a job whose tab died does not block the next one. */
@@ -77,6 +77,12 @@ export type ReadRequest = { type: "READ"; site: SiteId; mode: ReadMode; who: str
 /** A small copy of a post's picture, as a data address. */
 export type Picture = { url: string; data: string };
 
+/**
+ * down  the engine is not running, so the reading waits for it
+ * no    not now, or not by this engine: older ones only take a whole list, at the end
+ */
+export type Kept = "yes" | "no" | "down";
+
 export type Message =
   | { type: "TURN_ON"; site: SiteId }
   | { type: "TURN_OFF"; site: SiteId }
@@ -90,10 +96,10 @@ export type Message =
   | { type: "PAGE_PROGRESS"; found: number; paused: boolean }
   | { type: "PAGE_WANTS"; urls: string[] }
   | { type: "PAGE_PICTURES"; pictures: Picture[] }
-  /** Store version: a part of the list, newest first, that goes below the post `after`. Answers true once it is kept. */
-  | { type: "PAGE_FOUND"; posts: ScrapedPost[]; after: string | null; who: string }
+  /** A part of the list, newest first, that goes below the posts `above`, the nearest first. Answers with a `Kept`. */
+  | { type: "PAGE_FOUND"; posts: ScrapedPost[]; above: string[]; who: string }
   /** The end. `posts` is what is not kept yet, and `order` every post that was seen, newest first. */
-  | { type: "PAGE_READ"; posts: ScrapedPost[]; after: string | null; order: string[]; stillLoading: boolean; who: string }
+  | { type: "PAGE_READ"; posts: ScrapedPost[]; above: string[]; order: string[]; stillLoading: boolean; who: string }
   | { type: "ERASE" }
   | { type: "SEEN" }
   | { type: "GET_STATE" }

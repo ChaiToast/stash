@@ -103,11 +103,12 @@ const AUTO_ALT = /^(?:(?:photo|video)(?: shared)? by .{1,200}? on \w+ \d{1,2}, \
 const LEARNED = `posts.category = 'UNCATEGORIZED' AND COALESCE(posts.caption, '') = ''
         AND (excluded.caption IS NOT '' OR (excluded.image_alt IS NOT '' AND COALESCE(posts.image_alt, '') = ''))`;
 
-export function insertPosts(posts) {
+/** `idOf` gives a new save its number. Without one, it goes on top of the library. */
+export function insertPosts(posts, idOf = () => null) {
   const stmt = db.prepare(`
     INSERT INTO posts
-      (ig_url, caption, image_alt, thumbnail_url, source_account, collection_name, ig_saved_at, created_at, data)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, ig_url, caption, image_alt, thumbnail_url, source_account, collection_name, ig_saved_at, created_at, data)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(ig_url) DO UPDATE SET
       -- Saved as a bare link and unsorted, now with text: worth another look.
       category       = CASE WHEN ${LEARNED} THEN 'PENDING' ELSE posts.category END,
@@ -134,6 +135,7 @@ export function insertPosts(posts) {
     const auto = Boolean(alt) && post.caption === post.image_alt && AUTO_ALT.test(alt);
     const exists = db.prepare('SELECT id FROM posts WHERE ig_url = ?').get(url);
     stmt.run(
+      idOf(url) ?? null,
       url,
       auto ? '' : String(post.caption || '').slice(0, 4000),
       alt,

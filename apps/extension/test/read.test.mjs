@@ -88,7 +88,7 @@ test('another account in the middle of a read: nothing of it is kept, and what w
   await b.ask(TURN_ON);
   assert.ok(await b.until(() => b.library().length >= 50));
   const tab = b.reader();
-  const answer = await b.fromPage({ type: 'PAGE_FOUND', posts: [{ post_url: 'https://www.instagram.com/p/BOB/', caption: 'Bob' }], after: null, who: 'bob' }, tab);
+  const answer = await b.fromPage({ type: 'PAGE_FOUND', posts: [{ post_url: 'https://www.instagram.com/p/BOB/', caption: 'Bob' }], above: [], who: 'bob' }, tab);
   assert.equal(answer.stop, true);
   assert.ok(await b.idle());
   assert.equal(b.stored.sites.instagram.status, 'other');
@@ -102,8 +102,8 @@ test('a part of a list cannot bring in other sites, and a broken one changes not
   assert.ok(await b.until(() => b.library().length >= 50));
   const tab = b.reader();
   const post = (post_url) => ({ post_url, caption: 'x' });
-  await b.fromPage({ type: 'PAGE_FOUND', who: 'alice', after: 'javascript:alert(1)', posts: [post('https://evil.example/p/A/'), post('javascript:alert(1)//p/A')] }, tab);
-  for (const posts of [null, [null], 'x']) await b.fromPage({ type: 'PAGE_FOUND', who: 'alice', after: {}, posts }, tab);
+  await b.fromPage({ type: 'PAGE_FOUND', who: 'alice', above: ['javascript:alert(1)'], posts: [post('https://evil.example/p/A/'), post('javascript:alert(1)//p/A')] }, tab);
+  for (const posts of [null, [null], 'x']) await b.fromPage({ type: 'PAGE_FOUND', who: 'alice', above: {}, posts }, tab);
   assert.ok(await b.idle());
   assert.equal(b.library().length, 300);
   assert.ok(b.library().every((url) => url.startsWith('https://www.instagram.com/p/A')));
@@ -135,21 +135,6 @@ test('a save someone saved again does not take the new ones down with it', async
   await b.ask({ type: 'CHECK_NOW' });
   assert.ok(await b.until(() => b.library().length === 15 && !b.stored.job));
   assert.deepEqual(b.library().slice(0, 3), urls(list(3, 9000)));
-});
-
-test('the version with an engine gets the whole list, the oldest first', async () => {
-  const posts = list(120);
-  const got = [];
-  const fetch = async (url, { body } = {}) => {
-    const sent = /ingest/.test(url) ? JSON.parse(body).posts : [];
-    got.push(...sent.map((post) => post.ig_url));
-    return { ok: true, status: 200, json: async () => ({ inserted: sent.length, deduped: 0 }) };
-  };
-  const b = await browser({ posts, store: false, fetch, answers: (n) => (n === 4 ? null : 200) });
-  await b.ask(TURN_ON);
-  assert.ok(await b.idle());
-  assert.deepEqual(got.map((url) => `${url}/`), urls(posts).reverse());
-  assert.equal(b.stored.sites.instagram.status, 'ok');
 });
 
 test('the order of a list is given to its own saves and to nobody else', () => {

@@ -159,7 +159,7 @@ partway, press **Try unsorted saves again** later.
 
 | | |
 |---|---|
-| First read | The whole list, in a tab you can see. It pauses if you switch away, because the sites stop loading. STASH for Chrome keeps each save as it is found, so a closed tab costs nothing: **Finish reading** gets the rest. The GitHub version sends the list when it reaches the end. |
+| First read | The whole list, in a tab you can see. It pauses if you switch away, because the sites stop loading. Each save goes to your library as it is found. If the tab closes, or you press Stop, what was found stays and **Finish reading** gets the rest. |
 | Checks | Every 30 minutes while Chrome is open, and just after Chrome starts. One background tab per site, first page only, then it closes. |
 | Needs you when | A site signs you out, or you saved more than one page between checks. The toolbar icon shows **!** and the popup says what to do. |
 | Never does | Press anything on the site, call its API, or read cookies or passwords. |
@@ -189,6 +189,13 @@ bottom it scrolls up and down again to ask for what did not load, and stops afte
 new, or later on a slow connection. If a site is still showing a loader after 30, or the connection is
 gone, the read counts as unfinished. It reads only the account that was signed in the first time.
 
+Every few seconds, the extension sends what it found to the engine. The extension keeps no copy of your
+saves. If the engine stops during the first read, the read waits. Start the engine within 10 minutes and
+it goes on. After that, start the engine and press **Finish reading**.
+
+After an update, restart the engine and reload the extension. An older engine still works, but it gets the
+list only when the read reaches the end, so a read that stops early keeps nothing.
+
 ---
 
 ## API
@@ -196,6 +203,7 @@ gone, the read counts as unfinished. It reads only the account that was signed i
 | Method | Route | Purpose |
 |---|---|---|
 | `POST` | `/api/ingest` | Receive posts, store, queue classification. 202. |
+| `POST` | `/api/list` | Receive part of a saved list, newest first: `{"posts": [], "above": []}`. `above` holds the links just before it in the list, nearest first. 202. |
 | `POST` | `/api/sync` | The extension reports how its last check went. Shown in `/api/stats`. |
 | `POST` | `/api/import` | Import an Instagram export, or `{"urls": []}` from any site. |
 | `GET` | `/api/health` | Engine, model, queue, categories. |

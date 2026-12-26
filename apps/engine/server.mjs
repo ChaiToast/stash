@@ -3,6 +3,7 @@
  *
  * Replaces the Supabase + Edge Function + Anthropic triangle with one Node process:
  *   POST /api/ingest      ← the Chrome extension
+ *   POST /api/list        ← the same, for a part of a list that is still being read
  *   GET  /api/stats       ← what you save most
  *   GET  /api/posts       ← the library
  *   GET  /api/plan        ← this week's three actions
@@ -23,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { countWordSorted, db, insertPosts, logRun, meta, dedupedAtStartup } from './lib/db.mjs';
 import { modelReady, ollamaUp, processQueue, queueState, CATEGORIES, MODEL } from './lib/classify.mjs';
 import { extractPosts } from './lib/import.mjs';
+import { insertList } from './lib/place.mjs';
 import { reportSync, syncState } from './lib/sync.mjs';
 import {
   PHONE_PORT, addresses, cancelCode, cookieFor, deviceFrom, devices, inboxState, newCode, pair, readInbox, removeDevice, saveShared,
@@ -245,6 +247,20 @@ async function handle(req, res) {
         queued: queueState().running,
         note: 'saved — classification runs in the background',
       });
+    }
+
+    // -- a part of a list, newest first, that goes below the posts in `above` --
+    // Older extensions use /api/ingest, and an older engine answers 404 here.
+    if (route === '/api/list' && req.method === 'POST') {
+      const body = parseBody(await readBody(req));
+      if (!Array.isArray(body.posts)) return sendJson(res, 400, { ok: false, error: 'posts[] required' });
+      const { inserted, seen } = insertList(body.posts, Array.isArray(body.above) ? body.above.slice(0, 50) : []);
+      if (inserted) {
+        logRun('ingest', `${seen} received, ${inserted} new`, 1);
+        log(`list: ${seen} valid, ${inserted} new`);
+      }
+      startQueue();
+      return sendJson(res, 202, { ok: true, inserted, deduped: seen - inserted });
     }
 
     // -- automatic saves: the extension says how its last check went ---------

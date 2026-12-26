@@ -8,6 +8,7 @@ import {
   SIGNED_OUT_WAIT_MS,
   STALE_JOB_MS,
   type Job,
+  type Kept,
   type Message,
   type ReadRequest,
   type SiteState,
@@ -153,12 +154,32 @@ async function engineAnswers(): Promise<boolean> {
   }
 }
 
-/** The engine puts what it gets last on top of the library, so it gets the oldest first. */
-const send = (posts: ScrapedPost[], part?: { after: string | null }) => (STORE ? add(posts, part) : sendToEngine(posts));
+type Count = { inserted: number; deduped: number };
 
-async function sendToEngine(posts: ScrapedPost[]): Promise<{ inserted: number; deduped: number }> {
+/** A part of a list, newest first, for the engine to put in its place. Null when it is too old to do that. */
+async function sendPart(posts: ScrapedPost[], above: string[]): Promise<Count | null> {
+  const { local, post } = await engine();
+  if (!local) return null;
+  const response = await post("/api/list", { posts: posts.map(mapPostForApi), above });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`STASH answered ${response.status}.`);
+  return (await response.json()) as Count;
+}
+
+async function sendToEngine(posts: ScrapedPost[], above: string[]): Promise<Count> {
   const { local, post, userId } = await engine();
   const total = { inserted: 0, deduped: 0 };
+  let next = 0;
+  for (; next < posts.length; next += BATCH_SIZE) {
+    const batch = posts.slice(next, next + BATCH_SIZE);
+    const result = await sendPart(batch, above);
+    if (!result) break;
+    total.inserted += result.inserted;
+    total.deduped += result.deduped;
+    above = batch.map((one) => one.post_url).reverse();
+  }
+  posts = posts.slice(next);
+  // An older engine puts what it gets last on top of the library, so it gets the oldest first.
   const queue = [...posts].reverse();
   for (let index = 0; index < queue.length; index += BATCH_SIZE) {
     const batch = queue.slice(index, index + BATCH_SIZE).map(mapPostForApi);
@@ -187,10 +208,11 @@ async function announce(): Promise<void> {
 
 /** Someone who looked away from the tab being read sees here that it waits, or how far it is. */
 async function showProgress({ site, found, paused, waiting }: Job): Promise<void> {
+  const name = waiting === "engine" ? "STASH isn't running" : `STASH waits for the ${SITES[site].name} tab`;
   const stands = paused || waiting;
   await chrome.action.setBadgeText({ text: stands ? "!" : found ? String(found) : "" });
   await chrome.action.setBadgeBackgroundColor({ color: stands ? "#c91f2c" : "#06282a" });
-  await chrome.action.setTitle({ title: stands ? `STASH waits for the ${SITES[site].name} tab` : `STASH: ${found} saves read so far` });
+  await chrome.action.setTitle({ title: stands ? name : `STASH: ${found} saves read so far` });
 }
 
 /** Once a week, the button says that there are three new picks. Opening the library clears it. */
@@ -284,6 +306,12 @@ async function askPage(): Promise<void> {
 }
 
 async function turnOn(site: SiteId): Promise<void> {
+  if (!STORE) {
+    // A long list takes minutes, so it is not read when there is nowhere to put it.
+    const up = await engineAnswers();
+    await patchStorage({ engineDown: !up });
+    if (!up) return;
+  }
   const { job } = await getStorage();
   if (job?.mode === "new") {
     await patchStorage({ job: null });
@@ -345,16 +373,29 @@ async function isOwner(job: Job, name: string): Promise<boolean> {
 }
 
 /** Keeps a part of a long list while the rest is still being read. */
-async function pageFound({ posts, after, who }: Extract<Message, { type: "PAGE_FOUND" }>, job: Job): Promise<{ stop: boolean; value?: unknown }> {
-  if (!STORE || job.mode !== "all") return { stop: false };
+async function pageFound({ posts, above, who }: Extract<Message, { type: "PAGE_FOUND" }>, job: Job): Promise<{ stop: boolean; value?: Kept }> {
+  if (job.mode !== "all") return { stop: false };
   if (!(await isOwner(job, who))) return { stop: true };
-  const { inserted } = await add(posts.filter((post) => isPostOf(job.site, post.post_url)), { after });
-  await patchStorage({ job: { ...job, added: job.added + inserted, at: Date.now() } });
-  return { stop: false, value: true };
+  const part = posts.filter((post) => isPostOf(job.site, post.post_url));
+  let count: Count | null;
+  try {
+    count = await (STORE ? add(part, { after: above[0] ?? null }) : sendPart(part, above));
+  } catch (error: unknown) {
+    // A refusal is told at the end, if the engine still refuses then.
+    if (STORE || !(error instanceof TypeError)) return { stop: false, value: "no" };
+    // The time stays as it is, so the read ends when nobody starts the engine.
+    const now: Job = { ...job, waiting: "engine", at: job.waiting === "engine" ? job.at : Date.now() };
+    await patchStorage({ job: now, engineDown: true });
+    await showProgress(now);
+    return { stop: false, value: "down" };
+  }
+  if (!count) return { stop: false, value: "no" };
+  await patchStorage({ job: { ...job, waiting: null, added: job.added + count.inserted, at: Date.now() }, engineDown: false });
+  return { stop: false, value: "yes" };
 }
 
 async function pageRead(message: Extract<Message, { type: "PAGE_READ" }>, job: Job): Promise<void> {
-  const { posts, after, order, stillLoading } = message;
+  const { posts, above, order, stillLoading } = message;
   if (!(await isOwner(job, message.who))) return;
   const state = (await getStorage()).sites[job.site];
   if (!order.length) {
@@ -362,12 +403,10 @@ async function pageRead(message: Extract<Message, { type: "PAGE_READ" }>, job: J
     return;
   }
   const whole = job.mode === "all" && !stillLoading;
-  let result: { inserted: number; deduped: number };
+  let result: Count;
   try {
-    const last = await send(
-      posts.filter((post) => isPostOf(job.site, post.post_url)),
-      job.mode === "all" ? { after } : undefined,
-    );
+    const rest = posts.filter((post) => isPostOf(job.site, post.post_url));
+    const last = await (STORE ? add(rest, job.mode === "all" ? { after: above[0] ?? null } : undefined) : sendToEngine(rest, above));
     // Together with the parts that were kept on the way.
     const inserted = job.added + last.inserted;
     result = { inserted, deduped: job.mode === "new" ? last.deduped : order.length - inserted };

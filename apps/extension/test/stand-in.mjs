@@ -49,7 +49,8 @@ export async function browser({ posts, who = 'alice', data = database(), stored 
     Date: class extends Date { constructor(...a) { a.length ? super(...a) : super(time.Date.now()); } static now() { return real + (Date.now() - real) * SPEED; } },
     setTimeout: (f, ms) => setTimeout(f, ms / SPEED), clearTimeout,
   };
-  const shared = { console, fetch, URL, AbortSignal, structuredClone, queueMicrotask, BigInt, ...time };
+  // The errors that `fetch` throws are Node's own, and the worker looks at their kind.
+  const shared = { console, fetch, TypeError, URL, AbortSignal, structuredClone, queueMicrotask, BigInt, ...time };
   const events = Object.fromEntries(['message', 'alarm', 'updated', 'removed', 'startup', 'installed'].map((name) => [name, event()]));
   const tabs = new Map();
   const badge = { text: '' };
