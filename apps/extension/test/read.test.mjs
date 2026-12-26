@@ -32,7 +32,8 @@ for (const [how, end] of [
     await end(b);
     assert.ok(await b.idle());
     const kept = b.library();
-    assert.ok(kept.length >= found - 50, `kept ${kept.length} of the ${found} it had found`);
+    // A part goes when 50 are waiting, and the page can bring in more before that is looked at.
+    assert.ok(kept.length >= found - 75, `kept ${kept.length} of the ${found} it had found`);
     assert.deepEqual(kept, urls(posts).slice(0, kept.length));
     assert.equal(b.stored.sites.instagram.status, 'unfinished');
     assert.ok(await b.until(() => b.badge.text === '!'));
