@@ -60,16 +60,42 @@ function instagramPosts(): ScrapedPost[] {
   return posts;
 }
 
+/** The parts of a new post that are about it and not in it. */
+const AROUND = ["author", "time", "reply", "social", "counts"].map((part) => `[id$="-${part}"]`).join() + ", [data-post-avatar], button";
+
+/** The post's own words, or what its card says: an article and a bare link have no words of their own. */
+function xWords(post: Element, name: string | null): string | null {
+  const own = text(name ? document.getElementById(`${name}-text`) : post.querySelector('[data-testid="tweetText"]'));
+  if (own || !name) return own;
+  const lines = [...post.querySelectorAll("div")]
+    .filter((one) => !one.querySelector("div") && !one.closest(AROUND))
+    .map((one) => text(one) ?? "")
+    // Not the length of a video.
+    .filter((line) => /\p{L}/u.test(line));
+  const isAddress = (line: string) => /^[\w.-]+\.[a-z]{2,}$/i.test(line);
+  return [...new Set([...lines.filter((line) => !isAddress(line)), ...lines.filter(isAddress)])].join("\n") || null;
+}
+
+/** What X itself writes for a picture nobody described. */
+const NO_ALT = /^(Image|Video thumbnail|Article cover image)$/;
+
+/** X changed its pages in December 2026. Both kinds are read, since not everyone may have the new ones. */
 function xPosts(): ScrapedPost[] {
+  // Likes are one press away from the bookmarks, on a page that looks the same.
+  if (pageKind("x", location.pathname) !== "list") return [];
   const posts: ScrapedPost[] = [];
-  for (const article of document.querySelectorAll('article[data-testid="tweet"]')) {
-    // The post's own link holds its date. A quoted post has a date but comes later and has no link.
-    const link = article.querySelector("time")?.closest("a");
-    const match = link && new URL(link.href).pathname.match(/^\/([^/]+)\/status\/(\d+)/);
+  for (const post of document.querySelectorAll<HTMLElement>('article[data-testid="tweet"], main [role="article"][data-href]')) {
+    // The parts of a new post are named after it: "_r_1_-author _r_1_-time". A quoted post has no such names.
+    const name = post.getAttribute("aria-labelledby")?.match(/(\S+)-time(?:\s|$)/)?.[1] ?? null;
+    // On an old page, the post's own link holds its date. A quoted post has a date but comes later and has no link.
+    const address = post.dataset.href ?? post.querySelector("time")?.closest("a")?.getAttribute("href");
+    const match = address?.match(/^(?:https:\/\/x\.com)?\/([^/]+)\/status\/(\d+)/);
     if (!match) continue;
-    const image = article.querySelector<HTMLImageElement>('[data-testid="tweetPhoto"] img');
-    const words = text(article.querySelector('[data-testid="tweetText"]'));
-    const alt = image?.alt && image.alt !== "Image" ? image.alt.trim() : null;
+    const image = [...post.querySelectorAll<HTMLImageElement>(post.dataset.href ? "img" : '[data-testid="tweetPhoto"] img')]
+      // Not a face, and not an emoji in the text.
+      .find((one) => !one.src.includes("/profile_images/") && !one.closest(`${AROUND}, [id$="-text"], div[lang]`));
+    const words = xWords(post, post.dataset.href ? name : null);
+    const alt = image?.alt && !NO_ALT.test(image.alt) ? image.alt.trim() : null;
     posts.push({
       post_url: `https://x.com/i/status/${match[2]}`,
       caption: words ? `${cut(words)}\nBy ${match[1]}` : null,
@@ -85,7 +111,9 @@ function xPosts(): ScrapedPost[] {
 
 const READERS: Record<SiteId, () => ScrapedPost[]> = { instagram: instagramPosts, x: xPosts };
 
-const isLoading = () =>
+const isLoading = (site: SiteId) =>
+  // Someone who opened another page of X in this tab has not reached the end of the list.
+  (site === "x" && pageKind(site, location.pathname) !== "list") ||
   Boolean(
     document.querySelector(
       'main [role="progressbar"], main [data-visualcompletion="loading-state"]',
@@ -100,7 +128,16 @@ const isLoading = () =>
 function signedInAs(site: SiteId): string | null {
   if (site === "x") {
     const link = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
-    return accountName("x", link?.getAttribute("href")?.slice(1));
+    if (link) return accountName("x", link.getAttribute("href")?.slice(1));
+    // The picture on the account button, when the menu links to that account too.
+    const linked = new Set([...document.querySelectorAll("nav a[href]")].map((one) => one.getAttribute("href")!.toLowerCase()));
+    const shown = new Set(
+      [...document.querySelectorAll<HTMLImageElement>('button img[alt^="@"]')]
+        .filter((one) => !one.closest("main, article"))
+        .map((one) => accountName("x", one.alt.slice(1)))
+        .filter((one) => one && linked.has(`/${one}`)),
+    );
+    return shown.size === 1 ? [...shown][0]! : null;
   }
   const names = new Set<string>();
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
@@ -358,7 +395,7 @@ async function readWholeList(site: SiteId, who: string): Promise<Found> {
     const height = document.documentElement.scrollHeight;
     const atBottom = window.scrollY + window.innerHeight >= height - 4;
     // Without a connection, a list looks finished too.
-    const loading = isLoading() || !navigator.onLine;
+    const loading = isLoading(site) || !navigator.onLine;
     const next = wait.look({ now: Date.now(), isNew, height, atBottom, loading });
 
     // Report regularly even when nothing is new: it also keeps the worker awake.

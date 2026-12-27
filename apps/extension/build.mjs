@@ -12,7 +12,7 @@ const watch = process.argv.includes("--watch");
 // The version with nothing to install: a web page, and a button for the bookmarks bar that has the reader in it.
 const web = process.argv.includes("--web");
 const APP = process.env.STASH_APP || "https://chaitoast.github.io/stash/app/";
-const define = { STORE: String(store || web), WEB: String(web), APP: JSON.stringify(APP), BUTTON: "1" };
+const define = { STORE: String(store || web), WEB: String(web), APP: JSON.stringify(APP), BUTTON: "2" };
 
 function copyStaticAssets() {
   if (store) rmSync(distDir, { recursive: true, force: true });

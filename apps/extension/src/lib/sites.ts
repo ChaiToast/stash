@@ -28,7 +28,7 @@ const X_LOGIN = /^\/(login|account\/access|i\/flow\/|i\/jf\/onboarding)/;
 export function pageKind(site: SiteId, pathname: string): PageKind {
   if (site === "x") {
     if (X_LOGIN.test(pathname)) return "login";
-    return /^\/i\/bookmarks(\/all)?\/?$/.test(pathname) ? "list" : "other";
+    return /^\/i\/(bookmarks(\/all)?|history)\/?$/.test(pathname) ? "list" : "other";
   }
   if (IG_LOGIN.test(pathname)) return "login";
   const saved = pathname.match(/^\/[^/]+\/saved(?:\/([^/]+))?/);

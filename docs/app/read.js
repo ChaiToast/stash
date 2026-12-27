@@ -490,7 +490,7 @@ function start(site, port) {
 }
 navigator.storage?.persist?.();
 var opener = window.opener;
-Number(location.hash.slice(1)) < 1 ? say("Get the new button", "This STASH button is out of date. Remove it from the bookmarks bar, then open STASH and drag the new one there.", { done: !0 }) : opener && top === self && (addEventListener("message", (event) => {
+Number(location.hash.slice(1)) < 2 ? say("Get the new button", "This STASH button is out of date. Remove it from the bookmarks bar, then open STASH and drag the new one there.", { done: !0 }) : opener && top === self && (addEventListener("message", (event) => {
   let site = FROM[event.origin];
   event.source !== opener || event.data !== "stash-port" || !site || !event.ports[0] || start(site, event.ports[0]);
 }), opener.postMessage("stash-ready", "*"));

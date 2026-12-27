@@ -79,8 +79,8 @@ test('the extension can tell a login, a list and everything else apart', () => {
   assert.deepEqual(['/accounts/login/', '/accounts/login/two_factor', '/challenge/x/', '/accounts/onetap/', '/', '/ana/', '/ana/saved/', '/ana/saved/all-posts/', '/ana/saved/dinners/179/'].map(ig),
     ['login', 'login', 'login', 'other', 'other', 'other', 'collections', 'list', 'list']);
   const x = (p) => pageKind('x', p);
-  assert.deepEqual(['/i/flow/login', '/i/jf/onboarding/web', '/home', '/i/bookmarks', '/i/bookmarks/all', '/i/bookmarks/123'].map(x),
-    ['login', 'login', 'other', 'list', 'list', 'other']);
+  assert.deepEqual(['/i/flow/login', '/i/jf/onboarding/web', '/home', '/i/bookmarks', '/i/bookmarks/all', '/i/bookmarks/123', '/i/history', '/i/history/likes'].map(x),
+    ['login', 'login', 'other', 'list', 'list', 'other', 'list', 'other']);
   assert.equal(allPostsPath('/ana.cooks/saved/dinners/179/'), '/ana.cooks/saved/all-posts/');
   assert.equal(allPostsPath('/ana.cooks/'), null);
 });
