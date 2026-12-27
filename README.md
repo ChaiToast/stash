@@ -252,8 +252,9 @@ order, with 1,309 pictures.
 Not yet tested: the whole extension on a real account, anything on a real X account, sharing from a real iPhone or Android phone, and the Tailscale route.
 
 The store version read a real library of 1,312 saves, copied from the engine onto a stand-in Instagram page, in
-about a minute. Its word rules now sort about three out of four. Where both chose a kind, the rules and the AI agreed on 73% of
-the half that was not used for tuning.
+about a minute. Its word rules now sort about three out of four. Where both chose a kind, the rules and the AI
+agreed on 73% of the half that was not used for tuning. That leaves out the four newest groups (music, news, photos and
+funny), which the AI did not have yet. With them it is 66%.
 
 ---
 
